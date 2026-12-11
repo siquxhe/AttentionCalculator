@@ -10,7 +10,7 @@ metadata:
 
 本技能驱动仓库内的本地确定性求解核心 `server/`：输入一条「常数/函数 vs 有理数」的不等式，核心输出一个恒非负定积分的 LaTeX 证明。当前注册表共 **104 个基本型**，另有 **5 个链式叶子**与**复合不等式分解**能力。
 
-> 本文件与 `references/API.md` 描述的是仓库内**本地 `server/` 核心**的契约（104 类）。线上 `zhuyidao.net` 仍是上游旧版瘦客户端服务（实测仅 29 类、后端拒绝 `arsinh_q` 等新增键），二者不是同一后端；差异见 `references/API.md` 附录 A。
+> 本文件与 `references/API.md` 描述的是仓库内**本地 `server/` 核心**的契约（104 类）。`scripts/remote_client.py` 是旧 29 类词表的**本地兼容客户端**：保留旧 CLI 形状与 `$$…$$` 输出，但进程内调用本仓核心、不含 HTTP 代码、不访问 `zhuyidao.net`；旧词表到规范键的逐键映射与覆盖审计见 `references/API.md` 附录 A。
 
 ## 运行环境与调用入口
 
@@ -20,10 +20,10 @@ metadata:
 三种入口（按优先级）：
 
 1. **编排层函数工具（LLM 首选）**：`orchestrator.tools`（或 `orchestrator.agent.dispatch_tool`）暴露 4 个工具：
-   - `solve_basic_inequality(type, power, comparison, rational, power2=None, target=None)`
+   - `solve_basic_inequality(type, power, comparison, rational, power2=None, target=None, max_order=6)`
    - `list_supported_types()`
    - `decompose_inequality(expression)`
-   - `execute_plan(goals, plan=None)`
+   - `execute_plan(goals, plan=None, max_order=6)`（pair/ratio 共享界首遍未解时按 `pair_search` 候选换界并提升 order 重试，返回新增 `pair_retry`）
 2. **编排层 CLI（自然语言 / 结构化 JSON）**：
 
    ```text
@@ -38,6 +38,8 @@ metadata:
    ```
 
    注意：`cli.py` 目前**没有 `--power2` 参数**；双参数类型（`e_sin_q` / `e_cos_q` / `pow_q`）请用入口 1 或入口 2 的 JSON（带 `power2` 字段）。
+
+4. **旧词表兼容客户端**（`scripts/remote_client.py`）：保留上游旧 CLI 形状（`--type/--power/--comparison/--rational`，另加 `--power2/--max-order`），进程内调本地核心并输出 `$$…$$`；无网络请求、无 `--base-url`。旧 29 类全部可路由，映射见下文「旧 29 类词表 → 本地 104 类兼容映射」。
 
 完整字段、响应结构与错误码见 `references/API.md`。
 
@@ -93,17 +95,20 @@ catalan, pi_n, psi13, pow_q, gamma, golden, lemniscate, pi_over_varpi
 
 `pair`（两个叶子比较，如 `π > e`）、`ratio`（比值，如 `e/π < 79/91`）、`product`（乘积，如 `π·e > 22`）、差式等：先 `decompose_inequality` 得到 `sub_goals`，再 `execute_plan` 逐条求解并合并；也可直接用 `agent.py --text` 一步完成。超出骨架范围时返回 `needs_decomposition` 与原因。
 
-### 旧远程词表 → 本地规范键
+### 旧 29 类词表 → 本地 104 类兼容映射
 
-根目录旧版文档曾面向线上 `zhuyidao.net` 的 29 类词表；迁移到本地 104 类契约时按下列映射处理，不要把旧键直接当作本地 `type`：
+`scripts/remote_client.py` 接受上游旧客户端的全部 29 个 `type` 并在进程内路由到本地核心；但结构化 `type`（`REQUEST_SCHEMA` / `solve_basic_inequality`）只认 104 个规范键，**不要把旧键直接当作本地 `type`**，旧键统一走兼容客户端或按下表归一化。
 
-| 旧远程写法 | 本地规范处理 |
+- **25 个同名直连**（旧键即本地规范键，`power`/`comparison`/`rational` 语义不变）：`pi, e, pi_n, e_q, ln_q, ln_q_square, sin_q, cos_q, tan_q, cot_q, sin_pi_q, cos_pi_q, arctan_q, arccot_q, sinh_q, cosh_q, tanh_q, coth_q, artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi`。
+- **4 个别名在客户端内归一化**：
+
+| 旧 `type` | 本地路由 |
 | --- | --- |
-| `varpi`（双纽线周率 ϖ） | 基本型 `lemniscate`（ϖ 下界型）；ϖ 上界 `ϖ < r` 由分解层自动改发 `pi_over_varpi`（π/ϖ 双基准核） |
-| `gauss`（高斯常数 G = ϖ/π） | 无独立基本型；自由文本 `G`/`gauss`/`高斯常数` 识别为比值叶子，经 pair/ratio 拆成 ϖ 与 π 子目标 |
-| `sin_q_degree` / `cos_q_degree` | 本地无此结构化键；自由文本 `sin 30°`/`cos 40°` 由角度制叶子归约为 `sin_pi_q`/`cos_pi_q`，`q = d/180`（如 30°→`sin_pi_q` q=`1/6`，40°→`cos_pi_q` q=`2/9`） |
-| `arsinh_q` | 本地已支持（注册表内）；但线上旧后端不支持，勿对远程调用 |
-| （无） | 本地新增：`arcosh_q`、`arcsin_q`、`e_sin_q`、`e_cos_q`、`ln_q_cube`…`ln_q_fifteenth`、`zeta5`…`zeta117`、`psi13`、`pow_q`、`pi_over_varpi` 等 |
+| `varpi`（双纽线周率 ϖ） | 经 `parse_text` 归一化：`>` 走 `lemniscate`（ϖ 下界核，证 ϖ>r）；`<`（ϖ 上界）自动改发 `pi_over_varpi` 并把方向转为 `>`，由该核 `_dual_target` 换算成 π/ϖ−π/r（等价 ϖ<r）；仅支持裸 ϖ（`power=1`），带系数的 ϖ 比较客户端明确报 `unsupported_type` |
+| `sin_q_degree` / `cos_q_degree` | `q = Fraction(power)/180`，转 `sin_pi_q` / `cos_pi_q`（30°→q=`1/6`，40°→q=`2/9`） |
+| `gauss`（高斯常数 G = ϖ/π） | 无独立基本型；`decompose` 识别为 ratio 叶子，`execute_plan` 拆 ϖ、π 两条子目标；紧界（如 `G>4/5`）由 `pair_search` 候选界重试并提升 order 到 12 |
+
+覆盖审计（2026-12-12）：旧 29 类的标准请求（裸常数 `power=1`）在本地 104 类核心上**全部可解**——25 个同名键直连，4 个别名均有本地路由（唯一参数级限制：带非 1 系数的 `varpi` 比较暂不支持，客户端明确报错而非误路由）；其中「标准角有理常数」（如 `sin30°=1/2` 的欠定系统）与「`G>4/5` 紧中间界」两个请求级缺口已分别在 `core/solver.py`（有理基准列折叠 + 自由变量取基本特解 + 严格相等守卫）与 `orchestrator/tools.py`（候选界换界重试）补齐。`arsinh_q`、`arcosh_q`、`zeta5`、`lemniscate`、`pi_over_varpi` 等旧后端不支持的键本地亦支持。逐键清单见 `references/API.md` 附录 A。
 
 ## Workflow
 
@@ -131,7 +136,7 @@ catalan, pi_n, psi13, pow_q, gamma, golden, lemniscate, pi_over_varpi
    不要在技能侧自行做数值判断或重算；方向判定与重试都由本地核心完成。
 5. **展示证明**：成功后把返回的 `equation`（LaTeX 字符串）直接作为 Markdown 数学块展示，使用 `$$` 分隔符，**不要放进代码块**；并用一句话说明该积分恒非负，因此证明了不等式。
 6. **失败处理**：若返回 `success:false`，简要展示 `error` 与 `message`（如 `unsupported_type`、`bad_argument`、`no_nonnegative_polynomial`、`solver_timeout`、`needs_decomposition`），请用户核对类型、整数/分数格式与不等号方向；`needs_decomposition` 时引导走分解规划或人工选定中间有理界。
-7. **复合计划结果**：`execute_plan` 返回 `results`（逐条子目标）与可选的 `merged`（合并证明）。有 `merged` 时展示合并后的 `equation`；否则逐条展示子目标证明，并说明 pair/ratio 按共享中间有理界传递、不做单条积分合并。
+7. **复合计划结果**：`execute_plan` 返回 `results`（逐条子目标）与可选的 `merged`（合并证明）；pair/ratio 触发候选界重试时另带 `pair_retry`（`chosen`/`order`/`candidates`）。有 `merged` 时展示合并后的 `equation`；否则逐条展示子目标证明，并说明 pair/ratio 按共享中间有理界传递、不做单条积分合并；若发生过换界重试，可一句话说明最终采用的中间界与阶数。
 8. **不要**调用浏览器、截图、渲染或图片生成工作流；只输出本地核心返回的 LaTeX。
 
 详细字段、响应示例与错误码见 `references/API.md`。
@@ -139,8 +144,8 @@ catalan, pi_n, psi13, pow_q, gamma, golden, lemniscate, pi_over_varpi
 ## 边界与正确性
 
 - 符号积分、系数求解、非负判定、链式/多目标合并都在本地 `server/` 内确定性完成；技能是编排与呈现层，**不得手算积分、编造系数表或虚构证明**，也不要在技能里重新实现求解器逻辑。
-- 必须调用上述本地入口并原样返回其 `equation`。若本地环境不可用（缺少 `sympy`、解释器路径不对、`server/` 缺失），明确报告「本地注意力计算器核心不可用」，不要伪造证明，也不要回退到线上 `zhuyidao.net` 旧 29 类契约去冒充 104 类能力。
-- 不调用、不重建远程服务的 `/calculate`、`/get_integral_image` 接口；那是旧版瘦客户端（见附录 A）。
+- 必须调用上述本地入口并原样返回其 `equation`。若本地环境不可用（缺少 `sympy`、解释器路径不对、`server/` 缺失），明确报告「本地注意力计算器核心不可用」，不要伪造证明，也不要回退到外部 `zhuyidao.net` 旧 29 类服务去冒充 104 类能力。
+- 仓库内已无任何 HTTP 客户端：`scripts/remote_client.py` 是进程内本地兼容客户端，不要重新引入 `urllib`/`requests`/`--base-url`，也不要重建 `/calculate`、`/get_integral_image` 远程调用；旧 29 类词表统一经该客户端或上文映射走本地核心。外部旧服务仅作历史对照，本仓不调用、不复制其私有系数表或搜索表。
 
 ## Response Style
 

@@ -2,7 +2,7 @@
 
 本文件描述仓库内**本地确定性求解核心** `server/` 的对外契约：输入一条「常数/函数 vs 有理数」的不等式，返回恒非负定积分证明的 LaTeX。核心**没有 HTTP 服务**，通过 Python 函数工具、编排层 CLI 或求解器 CLI 调用。
 
-> 线上 `http://zhuyidao.net`（现 308 跳转 `https://`）是上游旧版瘦客户端服务，当前仅 29 类，与本文件的 104 类本地契约不是同一后端；旧远程接口见文末[附录 A](#附录-a与线上-zhuyidaonet-瘦客户端的关系)。
+> `scripts/remote_client.py` 是旧 29 类词表的**本地兼容客户端**：保留旧 CLI 形状与 `$$…$$` 输出，但进程内调用本仓 `server/` 104 类核心，不含 HTTP 代码、不访问 `zhuyidao.net`。旧 29 类到本地 104 类的逐键映射与覆盖审计见[附录 A](#附录-a旧-29-类词表到本地-104-类的兼容映射与覆盖审计)。
 
 ---
 
@@ -113,8 +113,10 @@ catalan, pi_n, psi13, pow_q, gamma, golden, lemniscate, pi_over_varpi
 
 ```text
 status, kind, raw, sub_goals, assumptions, inference,
-reason, children, transform, promoted, chain
+reason, children, transform, promoted, chain, pair_search
 ```
+
+`pair_search`（仅 `pair`/`ratio` 且存在共享中间有理界时）记录可行区间 `lo`/`hi` 与一组候选中间有理数 `candidates`（首项为 Stern–Brocot 最简值，另在下端/中部/上端取小分母候选），供 `execute_plan` 在首遍界解不出时换界重试；其余计划为 `null`。
 
 每个 `sub_goals[]` 元素（`SubGoal.to_dict()`）：
 
@@ -126,14 +128,32 @@ weight       # 合并到单条积分时的有理权重（缺省 "1"）
 analytic     # true 表示包络矩解析中间步，不交积分求解
 ```
 
-### 2.5 旧远程词表 → 本地规范键
+### 2.5 旧 29 类词表 → 本地 104 类兼容映射
 
-| 旧线上 `type` | 本地处理 |
+`scripts/remote_client.py` 接受上游旧客户端的全部 29 个 `type` 并在进程内路由到本地核心；结构化 `type`（`REQUEST_SCHEMA`）仍只认 104 个规范键。覆盖审计（2026-12-12，机器核对 `SUPPORTED_TYPES`=104 与旧 29 类清单）结论：旧 29 类的标准请求（裸常数 `power=1`）在本地核心上**全部可解**，其中 25 个为同名精确键，4 个为别名；唯一参数级限制是带非 1 系数的 `varpi` 比较（如 `2ϖ<5`）暂不支持，兼容客户端返回 `unsupported_type` 而非误路由。
+
+**25 个同名直连键**（旧键即本地规范键，参数语义不变）：
+
+```text
+pi, e, pi_n, e_q, ln_q, ln_q_square, sin_q, cos_q, tan_q, cot_q,
+sin_pi_q, cos_pi_q, arctan_q, arccot_q, sinh_q, cosh_q, tanh_q, coth_q,
+artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi
+```
+
+**4 个别名的本地路由**：
+
+| 旧 `type` | 本地路由 |
 | --- | --- |
-| `varpi` | `lemniscate`（ϖ 下界）；ϖ 上界自动改发 `pi_over_varpi` |
-| `gauss`（G=ϖ/π） | 无基本型；自由文本识别为比值叶子，走 pair/ratio 分解 |
-| `sin_q_degree` / `cos_q_degree` | 无结构化键；自由文本 `sin/cos(d°)` 归约为 `sin_pi_q`/`cos_pi_q`，`q=d/180` |
-| `arsinh_q` | 本地已支持（线上旧后端不支持） |
+| `varpi` | 经 `orchestrator.parser.parse_text` 归一化：`varpi > r`（ϖ 下界）走 `lemniscate`；`varpi < r`（ϖ 上界）自动改发 `pi_over_varpi` 并把方向转为 `>`，由该核 `_dual_target` 换算为 π/ϖ−π/r（等价 ϖ<r）；仅支持裸 ϖ（`power=1`），带非 1 系数的 ϖ 比较客户端明确报 `unsupported_type` |
+| `sin_q_degree` / `cos_q_degree` | 客户端把 `power=d` 转成 `q=Fraction(d)/180`，分别调 `sin_pi_q` / `cos_pi_q`（30°→q=1/6，40°→q=2/9） |
+| `gauss`（G=ϖ/π） | 无独立基本型；`decompose_inequality` 识别为 `ratio` 叶子，`execute_plan` 拆成 ϖ、π 两条子目标；紧界（如 `G>4/5`）由 `pair_search` 候选界换界重试并把阶数提升到 12 |
+
+两个请求级缺口已在本轮补齐（旧服务可成功、但本地核心原先失败的紧请求）：
+
+1. **标准角有理常数**：`sin_q_degree 30 < 1`（q=1/6，主常数 sin(π/6)=1/2 为有理数）原先因有理基准列被当作待求列、欠定系统被拒而失败。`core/solver.py::_solve_one` 现过滤有理基准原子、对欠定系统取自由变量为 0 的基本特解，并对目标差式恒为 0 的严格相等请求抛 `no_nonnegative_polynomial`（不返回退化的 `0=0>0` 证书）。
+2. **`gauss 1 > 4/5` 紧下界**：规划器默认选最简中间界 13/5=2.6，ϖ 侧下界核在 order≤12 不可证。`orchestrator/decompose.py` 记录 `pair_search` 候选区间，`orchestrator/tools.py::execute_plan` 在 pair/ratio 共享界首遍未全解时按候选逐个换界、提升 `max_order` 到 12 重试，成功后返回 `pair_retry`。
+
+> 旧后端不支持而本地支持的键（`arsinh_q`、`arcosh_q`、`arcsin_q`、`zeta5`、`lemniscate`、`pi_over_varpi`、`e_sin_q`、`e_cos_q`、`ln_q_cube`…`ln_q_fifteenth`、`psi13`、`pow_q` 等）不在旧 29 类词表内，直接用本地规范键即可。
 
 ---
 
@@ -161,10 +181,10 @@ analytic     # true 表示包络矩解析中间步，不交积分求解
 
 | 工具 | 参数 | 返回 |
 | --- | --- | --- |
-| `solve_basic_inequality` | `type, power, comparison, rational, power2=None, target=None` | 单条求解结果 dict（见 5.1）；`target` 为链式子目标内部多基准目标，通常由 `execute_plan` 传入 |
+| `solve_basic_inequality` | `type, power, comparison, rational, power2=None, target=None, max_order=6` | 单条求解结果 dict（见 5.1）；`target` 为链式子目标内部多基准目标，通常由 `execute_plan` 传入；`max_order` 为幂次搜索上限 |
 | `list_supported_types` | 无 | `{"supported": [{"type": str, "description": str}, …]}`（104 项，含中文说明） |
 | `decompose_inequality` | `expression: str` | `Plan.to_dict()`（见 2.4） |
-| `execute_plan` | `goals: list[dict], plan: dict \| None = None` | 见 5.4 |
+| `execute_plan` | `goals: list[dict], plan: dict \| None = None, max_order=6` | 见 5.4；pair/ratio 候选界重试时返回 `pair_retry` |
 
 ### 4.2 编排层 CLI（自然语言 / JSON）
 
@@ -197,6 +217,30 @@ python server/cli.py --type e --power 9 --comparison "<" --rational 25 --max-ord
 
 > `cli.py` **没有 `--power2`**；双参数类型请用 4.1 工具或 4.2 的 `--json`。
 > 成功打印结果 JSON 并退出 0；`SolverError` 打印 `{"success":false,"error":...,"message":...}` 并退出 1。
+
+### 4.4 旧词表兼容客户端（`scripts/remote_client.py`）
+
+保留上游旧客户端的命令行形状，进程内调用本地核心，输出 `$$…$$` 包裹的 LaTeX；**无任何网络请求**（无 `urllib`/`requests`、无 `--base-url`）。
+
+```text
+python scripts/remote_client.py --type pi --power 1 --comparison ">" --rational 3
+python scripts/remote_client.py --type varpi --power 1 --comparison "<" --rational 3
+python scripts/remote_client.py --type sin_q_degree --power 30 --comparison "<" --rational 1
+python scripts/remote_client.py --type gauss --power 1 --comparison ">" --rational 4/5
+```
+
+| 参数 | 必填 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `--type` | 是 | — | 104 个规范键之一，或旧 29 类键（见 2.5 映射） |
+| `--power` | 是 | — | 系数 / 自变量 `q` / 角度制度数 `d` |
+| `--comparison` | 是 | — | `>` 或 `<` |
+| `--rational` | 是 | — | 右端有理数 |
+| `--power2` | 否 | — | 双参数类型的第二自变量 |
+| `--max-order` | 否 | `6` | 透传 `solve_request`；gauss 候选界重试内部提升到 12 |
+
+- 单条基本型成功打印 `$$…$$` 证明并退出 0；`varpi`/`gauss` 等复合计划逐条打印 `equation` 与 `note`。
+- 求解失败打印结果 JSON（`success:false`）并退出 1；argparse 参数错误退出 2。
+- 方向翻转由核心统一完成（见 5.2），客户端不再做二次翻转。
 
 ---
 
@@ -277,39 +321,43 @@ python server/cli.py --type e --power 9 --comparison "<" --rational 25 --max-ord
 - `results[]`：逐条子目标，`solved` 标记成败；`intermediate=true` 的占位符目标 `solved:false` 并跳过；`analytic=true` 的包络矩中间步标记 `analytic:true`。
 - `merged`：全部子目标成功且可合并时为合并证明结果（`merge_plan` 同核积分体 / `merge_chain` 恒等式链），否则为 `null`；`combined` 表示是否已合并。
 - `merge_skipped_reason`：如异核根式核混合求和跳过单条积分合并的原因；此时 pair/ratio 按共享中间有理界传递，仍可逐条展示。
+- `pair_retry`（仅 pair/ratio 触发候选界换界重试时出现）：`{"chosen": "<最终采用的中间有理界>", "order": <实际阶数>, "candidates": ["<候选界>", …]}`；未触发时为 `null`/缺省。重试把 `max_order` 提升到 `max(入参, 12)`，成功后 `note` 追加换界说明。
 
 ---
 
 ## 6. 错误处理与反向重试（本地行为）
 
 - 反向重试**内置于** `solve_request`：仅当原方向抛出 `no_nonnegative_polynomial` 时翻转一次重试；`unsupported_type`、`bad_argument`、`solver_timeout` 等不触发翻转。
-- 因此技能侧**不需要**像旧远程 `/calculate` 那样在收到「不等号方向反了」HTTP 错误后自行二次请求；以响应中的 `reversed` / `note` 为准即可。
-- 复合计划中单子目标失败不会中断整条计划：`execute_plan` 记录该子目标 `solved:false` 并继续，最后在 `note`/`results` 中体现。
+- 因此调用方（含 `scripts/remote_client.py`）**不需要**自行做二次方向翻转；以响应中的 `reversed` / `note` 为准即可。旧远程 `/calculate` 时代的客户端二次翻转逻辑已随 HTTP 客户端一并删除。
+- 复合计划中单子目标失败不会中断整条计划：`execute_plan` 记录该子目标 `solved:false` 并继续，最后在 `note`/`results` 中体现；pair/ratio 共享界首遍失败时会先按 `pair_search` 候选换界重试（见 5.4），仍失败才在 `results` 中标记。
 
 ---
 
-## 附录 A：与线上 `zhuyidao.net` 瘦客户端的关系
+## 附录 A：旧 29 类词表到本地 104 类的兼容映射与覆盖审计
 
-线上旧服务的客户端与旧版文档曾是同一套薄客户端口径（`scripts/remote_client.py` 至今仍是纯远程客户端；`SKILL.md` 与本文件已改写为本地 104 类契约）。2026-12-12 实测：
+上游旧版客户端（`scripts/remote_client.py` 的前身）是调用 `http://zhuyidao.net`（现 308 跳转 `https://`）的 HTTP 瘦客户端，线上首页标题为「共 29 种类型」。2026-12-12 起，本仓把该脚本**整体改写为进程内调用本地 `server/` 104 类核心的兼容客户端**：全部 `urllib`/HTTP/`--base-url`/客户端翻转逻辑已删除。外部旧服务端不在本仓、也无法由本仓删除，但其旧词表在本地核心上已全部覆盖，故按「本地已覆盖即删除旧 HTTP 路径与远程专属文档、未覆盖的请求级缺口在核心补齐」的原则处理。
 
-- `http://zhuyidao.net/` 返回 `308` 跳转到 `https://zhuyidao.net/`（Caddy 反代 + waitress，响应头 `X-Zhuyidao-Version` 为部署版本哈希，64 位十六进制）。
-- 旧接口为两步：`POST /calculate`（表单 `type,power,comparison,rational`）返回 `{success,type,parameters,equations}`，再 `GET /get_integral_image?<parameters>&type&coef&comparison&rational` 返回 `{equation}`。
-- 线上首页标题为「共 29 种类型」，激活的 `data-value` 恰为以下 29 个（旧远程词表，含 `varpi`/`gauss`/角度制）：
+旧远程 29 类权威清单（线上激活的 `data-value`，含 `varpi`/`gauss`/角度制）：
 
-  ```text
-  pi, e, pi_n, e_q, ln_q, ln_q_square,
-  sin_q, cos_q, tan_q, cot_q,
-  sin_q_degree, cos_q_degree,
-  sin_pi_q, cos_pi_q,
-  arctan_q, arccot_q,
-  sinh_q, cosh_q, tanh_q, coth_q,
-  artanh_q, arcoth_q,
-  gamma, golden, catalan, zeta3, e_pi, varpi, gauss
-  ```
+```text
+pi, e, pi_n, e_q, ln_q, ln_q_square,
+sin_q, cos_q, tan_q, cot_q,
+sin_q_degree, cos_q_degree,
+sin_pi_q, cos_pi_q,
+arctan_q, arccot_q,
+sinh_q, cosh_q, tanh_q, coth_q,
+artanh_q, arcoth_q,
+gamma, golden, catalan, zeta3, e_pi, varpi, gauss
+```
 
-- 后端类型校验实测：`arsinh_q`、`arcosh_q`、`zeta5`、`lemniscate`、`pi_over_varpi` 均返回 `400 {"error":"无效的证明类型"}`；`varpi`、`gauss`、`sin_q_degree` 能通过类型校验（测试参数命中「不等号方向反了」业务错误，而非类型错误）。
-- 结论：**线上旧后端 ≠ 本地 `server/` 104 类核心**。本文件描述的是本地契约；`scripts/remote_client.py` 仍可用于旧远程 29 类，但不适用于本契约。若要把 104 类通过 HTTP 暴露，需要在 `server/` 之外另写 HTTP 适配层并部署（当前仓库无任何 Flask/FastAPI/`http.server` 服务）。
-- 根目录 `README.md` 与 `scripts/remote_client.py` 已于 2026-12-12 同步到双轨口径：README 改为本地 `server/` 104 类核心优先、并保留线上旧服务（29 类）章节；`remote_client.py` 的 HTTP 逻辑不变（仍是纯远程瘦客户端），仅更新模块说明与 `--help`，标注旧 29 类口径并指向本地入口。
+覆盖审计结论（机器核对 `SUPPORTED_TYPES`=104 与上述 29 项）：
+
+- **25 个同名精确键**：`pi, e, pi_n, e_q, ln_q, ln_q_square, sin_q, cos_q, tan_q, cot_q, sin_pi_q, cos_pi_q, arctan_q, arccot_q, sinh_q, cosh_q, tanh_q, coth_q, artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi`，在本地注册表中直接存在，`remote_client.py` 透传。
+- **4 个别名**：`sin_q_degree` / `cos_q_degree`（度数→`sin_pi_q` / `cos_pi_q`，`q=d/180`）、`varpi`（`>`→`lemniscate`，`<`→`pi_over_varpi` 并转方向）、`gauss`（`decompose` ratio + `execute_plan` 双目标），路由见 2.5。
+- **请求级缺口已补齐**：`sin_q_degree 30 < 1`（有理主常数欠定系统）与 `gauss 1 > 4/5`（紧中间界）两个旧服务可成功、本地原先失败的请求，分别由 `core/solver.py` 与 `orchestrator/tools.py` 的修复覆盖，并由 `server/tests/test_sin_pi.py::test_standard_angle_rational_constant`、`server/tests/test_lemniscate.py::test_gauss_ratio_tight_lower_execute` 锁定。
+- 线上旧后端实测拒绝的 `arsinh_q`、`arcosh_q`、`zeta5`、`lemniscate`、`pi_over_varpi` 等键，本地 104 类核心均支持；这些不是旧 29 类词表成员，直接用规范键。
+
+合规说明：本仓**不调用** `zhuyidao.net` 等外部旧服务，也不逆向、抓取或复制其服务端私有系数表 / 搜索表 / 求解代码；所有模板与系数来自公开教程，符号积分在本地现场计算。外部服务是否继续运行与本仓无关；若将来要把本地 104 类通过 HTTP 暴露，需在 `server/` 之外另写适配层并部署（当前仓库无任何 Flask/FastAPI/`http.server` 服务）。
 
 ---
 
