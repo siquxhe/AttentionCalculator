@@ -11,7 +11,7 @@ sin_q_degree, cos_q_degree,
 sin_pi_q, cos_pi_q,
 arctan_q, arccot_q,
 sinh_q, cosh_q, tanh_q, coth_q,
-artanh_q, arcoth_q,
+artanh_q, arcoth_q, arsinh_q,
 gamma, golden, catalan, zeta3, e_pi, varpi, gauss
 ```
 
@@ -100,7 +100,7 @@ Before calling the service, check whether the requested inequality belongs to on
 
 ```text
 这个不等式目前不在注意力计算器支持的 29 种类型之列。
-目前支持的类型有：pi, e, pi_n, e_q, ln_q, ln_q_square, sin_q, cos_q, tan_q, cot_q, sin_q_degree, cos_q_degree, sin_pi_q, cos_pi_q, arctan_q, arccot_q, sinh_q, cosh_q, tanh_q, coth_q, artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi, varpi, gauss。
+目前支持的类型有：pi, e, pi_n, e_q, ln_q, ln_q_square, sin_q, cos_q, tan_q, cot_q, sin_q_degree, cos_q_degree, sin_pi_q, cos_pi_q, arctan_q, arccot_q, sinh_q, cosh_q, tanh_q, coth_q, artanh_q, arcoth_q, arsinh_q, gamma, golden, catalan, zeta3, e_pi, varpi, gauss。
 ```
 
 If the service returns an error JSON, show the error message. If the service cannot be reached, say:
