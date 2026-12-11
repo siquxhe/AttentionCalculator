@@ -1,0 +1,122 @@
+"""确定性文本解析兜底：把简单的自然语言不等式解析成结构化请求。
+
+只处理基本型：`<系数?>常数 <不等号> 有理数` 或其左右互换形式。
+比值、乘积、指数、对数嵌套等复合形式不在本解析器范围内，应在编排层
+走分解流程（当前版本返回未实现提示）。
+"""
+
+from __future__ import annotations
+
+import re
+
+from .schema import CONSTANT_ALIASES, ParsedRequest
+
+
+class ParseError(Exception):
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.code = "bad_argument"
+        self.message = message
+
+
+_RATIONAL = r"\d+(?:/\d+)?"
+_FILLERS = ["试证明", "证明", "求证", "试证", "注意到", "证一下", "请", "试"]
+
+
+def _normalize(text: str) -> str:
+    s = text.strip()
+    for w in _FILLERS:
+        s = s.replace(w, "")
+    s = s.replace("＞", ">").replace("＜", "<").replace("≥", ">=").replace("≤", "<=")
+    return s.strip()
+
+
+def _split_side(side: str) -> tuple[str | None, str]:
+    """从一侧文本里提取 (常数别名, 系数)。未出现常数返回 (None, '')。"""
+    side = side.strip()
+    for alias in sorted(CONSTANT_ALIASES, key=len, reverse=True):
+        pat = rf"({_RATIONAL})\s*{re.escape(alias)}\b"
+        m = re.search(pat, side)
+        if m:
+            return alias, m.group(1)
+        if re.search(rf"(?<![A-Za-z]){re.escape(alias)}(?![A-Za-z])", side):
+            return alias, "1"
+    return None, ""
+
+
+_COMPOSITE_MARKERS = ["^", "×", "*", "ln", "sin", "cos", "tan", "cot",
+                      "arctan", "arccot", "sinh", "cosh", "tanh", "coth",
+                      "arsinh", "arcosh", "artanh", "arcoth"]
+
+
+def _detect_composite(s: str) -> None:
+    # 多个基本常数同时出现（如 e/π、π·e）
+    found = [a for a in CONSTANT_ALIASES
+             if re.search(rf"(?<![A-Za-z]){re.escape(a)}(?![A-Za-z])", s)]
+    if len(found) > 1:
+        raise ParseError("含多个常数，属于复合形式，需先分解")
+    # 复合运算标记
+    for marker in _COMPOSITE_MARKERS:
+        if marker in s:
+            raise ParseError(f"含复合运算标记 '{marker}'，需先分解")
+    # 常数参与的除法（如 e/3、π/22、e/π）；纯有理数分数不算
+    alias_alt = "|".join(map(re.escape, CONSTANT_ALIASES))
+    if re.search(rf"(?:{alias_alt})\s*/\s*(?:{_RATIONAL}|{alias_alt})", s) or re.search(rf"(?:{_RATIONAL})\s*/\s*(?:{alias_alt})", s):
+        raise ParseError("含除法结构，属于复合形式，需先分解")
+
+
+def parse_text(text: str) -> ParsedRequest:
+    s = _normalize(text)
+    if not s:
+        raise ParseError("输入为空")
+
+    _detect_composite(s)
+
+    if "大于" in s:
+        op, left, right = ">", *s.split("大于", 1)
+    elif "小于" in s:
+        op, left, right = "<", *s.split("小于", 1)
+    elif ">" in s:
+        op, left, right = ">", *s.split(">", 1)
+    elif "<" in s:
+        op, left, right = "<", *s.split("<", 1)
+    else:
+        raise ParseError(f"未能识别不等号: {text}")
+
+    left, right = left.strip(), right.strip()
+    left_alias, left_coeff = _split_side(left)
+    right_alias, right_coeff = _split_side(right)
+
+    if left_alias and not right_alias:
+        constant, coeff, rational_side = left_alias, left_coeff, right
+        comparison = op
+    elif right_alias and not left_alias:
+        constant, coeff, rational_side = right_alias, right_coeff, left
+        # 常数在右侧：常数与有理数的方向需要翻转
+        comparison = "<" if op == ">" else ">"
+    else:
+        raise ParseError("只能解析单侧含基本常数的基本型不等式")
+
+    rm = re.fullmatch(_RATIONAL, rational_side)
+    if not rm:
+        raise ParseError(f"右端有理数格式非法: {rational_side}")
+
+    req_type = CONSTANT_ALIASES[constant]
+    req_power = coeff
+    req_comparison = comparison
+
+    # ϖ 上界（ϖ < r，含 r > ϖ 整理后）：下界型 lemniscate 核只能证 ϖ>r，
+    # 改走 π/ϖ 双基准辅助核 pi_over_varpi——π/ϖ > π/r 等价 ϖ < r。
+    # 仅处理裸 ϖ（系数 1）；带系数的 ϖ 比较仍属未支持情形，保持原路由。
+    if req_type == "lemniscate" and coeff == "1" and comparison == "<":
+        req_type = "pi_over_varpi"
+        req_power = "1"
+        req_comparison = ">"
+
+    return ParsedRequest(
+        type=req_type,
+        power=req_power,
+        comparison=req_comparison,
+        rational=rational_side,
+        raw=text,
+    )

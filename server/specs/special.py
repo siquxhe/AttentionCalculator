@@ -1,0 +1,196 @@
+"""批次 C 特殊常数：奇 ζ、Catalan 常数与 π 的幂模板（助手 B 闭式归约）。
+
+- ``zeta3``…``zeta117``：∫₀¹ x^m(1−x²)^n(a+bx²) ln^{s−1}x/(1+x²) dx
+  （s=3/5/…/117 奇数），结果 ζ(s)、有理数的有理线性组合；m 取奇数。
+- ``catalan``：∫₀¹ x^{2m}(1−x²)^n(a+bx²) ln(1/x)/(1+x²) dx，结果 Catalan 常数
+  C、有理数的有理线性组合；
+- ``pi_n``：∫₀¹ x^m(1−x²)^n(a+bx²) ln^{N−1}(1/x)/(1+x²) dx，结果 π^N、有理数的
+  有理线性组合；N 偶取奇次 x 幂（η 归约），N 奇取偶次 x 幂（β 归约）。
+
+多项式 a+bx² 在 [0,1] 恒非负等价于 a≥0、a+b≥0（一次判定）。
+积分闭式由助手 B（几何级数 + Hurwitz-η / Dirichlet-β 归约）现场计算，不预置系数表。
+"""
+
+from __future__ import annotations
+
+import sympy as sp
+
+from core.latex import (common_denom, extract_gcd, frac, poly_latex,
+                        var_pow, wrap_poly)
+from core.nonnegative import check_linear
+from core.solver import TypeSpec
+from core.integrals.log_kernel import (make_log_assistant,
+                                       make_zeta_odd_assistant)
+
+
+def _values(coeffs: dict) -> list:
+    return list(coeffs.values())
+
+
+def _one_minus_x2(p: int) -> str:
+    return "(1-x^{2})" if p == 1 else f"(1-x^{{2}})^{{{p}}}"
+
+
+def _poly_x2(a: sp.Rational, b: sp.Rational) -> tuple[str, int, int]:
+    """a+bx² 的公分母/公因子与 LaTeX（复用一次多项式排版后把 x 换成 x²）。"""
+    nums, denom = common_denom([a, b])
+    inner, g = extract_gcd(nums)
+    poly = poly_latex(inner).replace("x", "x^{2}")
+    return poly, denom, g
+
+
+def _render(m: int, n: int, coeffs: dict, log_latex: str, x_pow: str) -> str:
+    a, b = _values(coeffs)
+    poly, denom, g = _poly_x2(a, b)
+    poly_part = "" if poly == "1" else wrap_poly(poly)
+    num = f"{x_pow}{_one_minus_x2(n)}{poly_part}{log_latex}"
+    den = f"{denom}(1+x^{{2}})" if denom > 1 else "1+x^{2}"
+    out = frac(num, den)
+    return f"{g}{out}" if g > 1 else out
+
+
+# ---------- 奇 ζ：ζ(3) / ζ(5) ----------
+
+def _zeta_odd(s: int, name: str, latex: str) -> TypeSpec:
+    """构造 ∫ x^m(1−x²)^n(a+bx²) ln^{s−1}x/(1+x²) dx 的奇 ζ 规格。"""
+    k = s - 1
+
+    def integrand(x, m: int, n: int, coeffs: dict, q: sp.Rational,
+                  s_arg: int = 1) -> sp.Expr:
+        a, b = _values(coeffs)
+        return (x ** m * (1 - x ** 2) ** n * (a + b * x ** 2)
+                * sp.log(x) ** k / (1 + x ** 2))
+
+    def render(m: int, n: int, coeffs: dict, q: sp.Rational, s_arg: int = 1) -> str:
+        log_latex = "\\ln^{%d}x" % k if k > 1 else "\\ln x"
+        return _render(m, n, coeffs, log_latex, var_pow(m))
+
+    return TypeSpec(
+        name=name,
+        n_vars=2,
+        constant=lambda q: sp.zeta(s),
+        basis=lambda q: [],
+        integrand=integrand,
+        nonnegative=lambda coeffs: check_linear(*_values(coeffs)),
+        render_integrand=render,
+        power_role="argument",
+        constant_latex=lambda q, lt=latex: lt,
+        integral_assistant=make_zeta_odd_assistant(s),
+    )
+
+
+zeta3 = _zeta_odd(3, "zeta3", "\\zeta(3)")
+zeta5 = _zeta_odd(5, "zeta5", "\\zeta(5)")
+zeta7 = _zeta_odd(7, "zeta7", "\\zeta(7)")
+zeta9 = _zeta_odd(9, "zeta9", "\\zeta(9)")
+zeta11 = _zeta_odd(11, "zeta11", "\\zeta(11)")
+zeta13 = _zeta_odd(13, "zeta13", "\\zeta(13)")
+zeta15 = _zeta_odd(15, "zeta15", "\\zeta(15)")
+zeta17 = _zeta_odd(17, "zeta17", "\\zeta(17)")
+zeta19 = _zeta_odd(19, "zeta19", "\\zeta(19)")
+zeta21 = _zeta_odd(21, "zeta21", "\\zeta(21)")
+zeta23 = _zeta_odd(23, "zeta23", "\\zeta(23)")
+zeta25 = _zeta_odd(25, "zeta25", "\\zeta(25)")
+zeta27 = _zeta_odd(27, "zeta27", "\\zeta(27)")
+zeta29 = _zeta_odd(29, "zeta29", "\\zeta(29)")
+zeta31 = _zeta_odd(31, "zeta31", "\\zeta(31)")
+zeta33 = _zeta_odd(33, "zeta33", "\\zeta(33)")
+zeta35 = _zeta_odd(35, "zeta35", "\\zeta(35)")
+zeta37 = _zeta_odd(37, "zeta37", "\\zeta(37)")
+zeta39 = _zeta_odd(39, "zeta39", "\\zeta(39)")
+zeta41 = _zeta_odd(41, "zeta41", "\\zeta(41)")
+zeta43 = _zeta_odd(43, "zeta43", "\\zeta(43)")
+zeta45 = _zeta_odd(45, "zeta45", "\\zeta(45)")
+zeta47 = _zeta_odd(47, "zeta47", "\\zeta(47)")
+zeta49 = _zeta_odd(49, "zeta49", "\\zeta(49)")
+zeta51 = _zeta_odd(51, "zeta51", "\\zeta(51)")
+zeta53 = _zeta_odd(53, "zeta53", "\\zeta(53)")
+zeta55 = _zeta_odd(55, "zeta55", "\\zeta(55)")
+zeta57 = _zeta_odd(57, "zeta57", "\\zeta(57)")
+zeta59 = _zeta_odd(59, "zeta59", "\\zeta(59)")
+zeta61 = _zeta_odd(61, "zeta61", "\\zeta(61)")
+zeta63 = _zeta_odd(63, "zeta63", "\\zeta(63)")
+zeta65 = _zeta_odd(65, "zeta65", "\\zeta(65)")
+zeta67 = _zeta_odd(67, "zeta67", "\\zeta(67)")
+zeta69 = _zeta_odd(69, "zeta69", "\\zeta(69)")
+zeta71 = _zeta_odd(71, "zeta71", "\\zeta(71)")
+zeta73 = _zeta_odd(73, "zeta73", "\\zeta(73)")
+zeta75 = _zeta_odd(75, "zeta75", "\\zeta(75)")
+zeta77 = _zeta_odd(77, "zeta77", "\\zeta(77)")
+zeta79 = _zeta_odd(79, "zeta79", "\\zeta(79)")
+zeta81 = _zeta_odd(81, "zeta81", "\\zeta(81)")
+zeta83 = _zeta_odd(83, "zeta83", "\\zeta(83)")
+zeta85 = _zeta_odd(85, "zeta85", "\\zeta(85)")
+zeta87 = _zeta_odd(87, "zeta87", "\\zeta(87)")
+zeta89 = _zeta_odd(89, "zeta89", "\\zeta(89)")
+zeta91 = _zeta_odd(91, "zeta91", "\\zeta(91)")
+zeta93 = _zeta_odd(93, "zeta93", "\\zeta(93)")
+zeta95 = _zeta_odd(95, "zeta95", "\\zeta(95)")
+zeta97 = _zeta_odd(97, "zeta97", "\\zeta(97)")
+zeta99 = _zeta_odd(99, "zeta99", "\\zeta(99)")
+zeta101 = _zeta_odd(101, "zeta101", "\\zeta(101)")
+zeta103 = _zeta_odd(103, "zeta103", "\\zeta(103)")
+zeta105 = _zeta_odd(105, "zeta105", "\\zeta(105)")
+zeta107 = _zeta_odd(107, "zeta107", "\\zeta(107)")
+zeta109 = _zeta_odd(109, "zeta109", "\\zeta(109)")
+zeta111 = _zeta_odd(111, "zeta111", "\\zeta(111)")
+zeta113 = _zeta_odd(113, "zeta113", "\\zeta(113)")
+zeta115 = _zeta_odd(115, "zeta115", "\\zeta(115)")
+zeta117 = _zeta_odd(117, "zeta117", "\\zeta(117)")
+
+
+# ---------- Catalan 常数 ----------
+
+def _catalan_integrand(x, m: int, n: int, coeffs: dict, q: sp.Rational,
+                       s: int = 1) -> sp.Expr:
+    a, b = _values(coeffs)
+    return (x ** (2 * m) * (1 - x ** 2) ** n * (a + b * x ** 2)
+            * sp.log(1 / x) / (1 + x ** 2))
+
+
+def _catalan_render(m: int, n: int, coeffs: dict, q: sp.Rational, s: int = 1) -> str:
+    return _render(m, n, coeffs, "\\ln(1/x)", f"x^{{{2 * m}}}")
+
+
+catalan = TypeSpec(
+    name="catalan",
+    n_vars=2,
+    constant=lambda q: sp.Catalan,
+    basis=lambda q: [],
+    integrand=_catalan_integrand,
+    nonnegative=lambda coeffs: check_linear(*_values(coeffs)),
+    render_integrand=_catalan_render,
+    power_role="argument",
+    constant_latex=lambda q: "C",
+    integral_assistant=make_log_assistant("catalan"),
+)
+
+
+# ---------- π 的幂 pi_n ----------
+
+def _pi_n_integrand(x, m: int, n: int, coeffs: dict, q: sp.Rational,
+                    s: int = 1) -> sp.Expr:
+    N = int(q)
+    a, b = _values(coeffs)
+    return (x ** m * (1 - x ** 2) ** n * (a + b * x ** 2)
+            * sp.log(1 / x) ** (N - 1) / (1 + x ** 2))
+
+
+def _pi_n_render(m: int, n: int, coeffs: dict, q: sp.Rational, s: int = 1) -> str:
+    N = int(q)
+    log_latex = ("\\ln^{%d}(1/x)" % (N - 1)) if N - 1 > 1 else "\\ln(1/x)"
+    return _render(m, n, coeffs, log_latex, var_pow(m))
+
+
+pi_n = TypeSpec(
+    name="pi_n",
+    n_vars=2,
+    constant=lambda q: sp.pi ** int(q),
+    basis=lambda q: [],
+    integrand=_pi_n_integrand,
+    nonnegative=lambda coeffs: check_linear(*_values(coeffs)),
+    render_integrand=_pi_n_render,
+    power_role="argument",
+    constant_latex=lambda q: f"\\pi^{{{int(q)}}}",
+    integral_assistant=make_log_assistant("pi_n"),
+)

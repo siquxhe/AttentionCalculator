@@ -1,0 +1,163 @@
+"""暴露给 LLM 函数调用的工具接口。
+
+本地核心是确定性求解器；编排层只做参数转发与结构编排，不做算术与非负判定。
+"""
+
+from __future__ import annotations
+
+from core.solver import solve_request
+from specs.registry import REGISTRY
+
+from .decompose import decompose
+from .merge import merge_chain, merge_plan, merge_safe
+from .schema import (DECOMPOSE_SCHEMA, EXECUTE_PLAN_SCHEMA, REQUEST_SCHEMA,
+                     SUPPORTED_TYPES, TYPE_DESCRIPTIONS)
+
+
+def solve_basic_inequality(type: str, power: str, comparison: str, rational: str,
+                           power2: str | None = None,
+                           target: dict | None = None) -> dict:
+    """求解一条基本型不等式，返回积分证明（LaTeX）。"""
+    return solve_request(REGISTRY, type, power, comparison, rational,
+                         power2=power2, target=target)
+
+
+def list_supported_types() -> dict:
+    """列出本地核心当前支持的基本类型。"""
+    return {
+        "supported": [
+            {"type": t, "description": TYPE_DESCRIPTIONS[t]} for t in SUPPORTED_TYPES
+        ]
+    }
+
+
+def decompose_inequality(expression: str) -> dict:
+    """对复合不等式做结构分类，返回拆分计划（子目标、符号假设、推导链）。"""
+    return decompose(expression, REGISTRY).to_dict()
+
+
+def execute_plan(goals: list[dict], plan: dict | None = None) -> dict:
+    """逐条求解分解计划中的子目标；全部成功后按计划类型合并证明。
+
+    - ``intermediate=true``：含待选有理界占位符，跳过不求解；
+    - ``analytic=true``：包络矩解析中间步，按文章包络线非负成立，不交求解核心；
+    - ``plan.kind == "chain"``：辅助基本型界按恒等式线性合并（:func:`merge_chain`）；
+      其余多子目标按同核积分体重构合并（:func:`merge_plan`）。
+    含占位符、存在未解出子目标或仅一条基本型时，保持逐条返回。
+    """
+    results = []
+    solved_items = []
+    skipped = False
+    plan = plan or {}
+    is_chain = plan.get("kind") == "chain" and plan.get("chain")
+
+    for goal in goals:
+        req = goal["request"]
+        if goal.get("analytic"):
+            results.append({
+                "request": req,
+                "solved": True,
+                "analytic": True,
+                "note": "包络矩解析中间步，按文章包络线非负成立，不交积分求解。",
+            })
+            solved_items.append({"result": {"type": req["type"]}, "request": req,
+                                 "weight": goal.get("weight") or "1"})
+            continue
+        if goal.get("intermediate"):
+            skipped = True
+            results.append({
+                "request": req,
+                "solved": False,
+                "note": "有理界为占位符，需先选定具体有理数再调用 solve_basic_inequality",
+            })
+            continue
+        try:
+            outcome = solve_basic_inequality(**req)
+            solved = outcome.get("success", False)
+        except Exception as exc:  # 单子目标无解/超时：记录未解出，不中断整条计划
+            outcome = {"success": False, "error": getattr(exc, "code", str(exc)),
+                       "message": str(exc)}
+            solved = False
+        results.append({"request": req, "solved": solved, "result": outcome})
+        if solved:
+            solved_items.append({"result": outcome, "request": req,
+                                 "weight": goal.get("weight") or "1"})
+
+    merged = None
+    merge_skip_reason = ""
+    if not skipped and len(solved_items) == len(goals) and len(goals) >= 1:
+        try:
+            if is_chain:
+                merged = merge_chain(plan, solved_items, REGISTRY)
+            elif len(goals) >= 2:
+                # 非初等根式核（如 ϖ 的 √(1−x⁴)）混合求和后符号积分可能卡死，
+                # 且跨常数 pair/ratio 靠共享中间界传递，跳过单条积分合并。
+                safe, why = merge_safe(solved_items, REGISTRY)
+                if safe:
+                    merged = merge_plan(solved_items, REGISTRY)
+                else:
+                    merge_skip_reason = why
+        except Exception:
+            merged = None
+
+    if merged is not None:
+        note = "全部子目标已求解并合并证明。"
+    elif merge_skip_reason:
+        note = ("全部子目标已逐条求解；" + merge_skip_reason +
+                "，pair/ratio 按共享中间有理界传递，不做单条积分合并。")
+    else:
+        note = "逐条求解子目标；含占位符、未解出子目标或仅一条基本型时不合并证明。"
+
+    return {
+        "success": True,
+        "combined": merged is not None,
+        "merged": merged,
+        "merge_skipped_reason": merge_skip_reason or None,
+        "note": note,
+        "results": results,
+    }
+
+
+# function-calling 工具定义（可直接挂到 LLM 的 tools 字段）
+TOOL_FUNCTIONS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "solve_basic_inequality",
+            "description": "调用本地求解核心，为一条基本型常数-有理数不等式生成恒非负定积分证明。",
+            "parameters": REQUEST_SCHEMA,
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_supported_types",
+            "description": "列出本地核心当前支持的基本不等式类型。",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "decompose_inequality",
+            "description": "识别比值、乘积、双常数比较等复合不等式，给出分解计划：可执行的基本型子目标、所需符号假设与推导链；无法拆分时返回原因。",
+            "parameters": DECOMPOSE_SCHEMA,
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "execute_plan",
+            "description": "按分解计划逐条求解基本型子目标；全部成功后把多条积分证明合并为单条式子，含占位有理界的子目标会被跳过。",
+            "parameters": EXECUTE_PLAN_SCHEMA,
+        },
+    },
+]
+
+# 工具名 -> 可调用对象，供编排循环按名分发
+TOOL_REGISTRY = {
+    "solve_basic_inequality": solve_basic_inequality,
+    "list_supported_types": list_supported_types,
+    "decompose_inequality": decompose_inequality,
+    "execute_plan": execute_plan,
+}

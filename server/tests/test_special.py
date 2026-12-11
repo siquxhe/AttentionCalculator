@@ -1,0 +1,273 @@
+"""助手 B 规格测试：ζ(3) 与 Catalan 常数（ln 核闭式归约）。
+
+校验注册接线、助手存在性，以及助手闭式与文章对照表逐行差为 0；宽松界端到端
+出证不跑文章量级高紧界用例。
+
+直接运行：python server/tests/test_special.py
+"""
+
+from __future__ import annotations
+
+import mpmath as mp
+import pathlib
+import sys
+
+import sympy as sp
+
+SERVER_DIR = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SERVER_DIR))
+
+from orchestrator.schema import SUPPORTED_TYPES
+from core.integrals.log_kernel import log_kernel_integral, pi_n_integral
+from core.solver import solve_request
+from specs.registry import REGISTRY
+
+x = sp.symbols("x")
+a, b = sp.symbols("a b")
+Z = sp.zeta(3)
+Z5 = sp.zeta(5)
+Z7 = sp.zeta(7)
+Z9 = sp.zeta(9)
+Z11 = sp.zeta(11)
+Z13 = sp.zeta(13)
+Z15 = sp.zeta(15)
+Z17 = sp.zeta(17)
+Z19 = sp.zeta(19)
+Z21 = sp.zeta(21)
+C = sp.Catalan
+
+ZETA_ODD = [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29,
+            31, 33, 35, 37, 39, 41, 43, 45, 47, 49, 51, 53,
+            55, 57, 59, 61, 63, 65, 67, 69, 71, 73, 75, 77,
+            79, 81, 83, 85, 87, 89, 91, 93, 95, 97, 99, 101,
+            103, 105, 107, 109, 111, 113, 115, 117]
+
+
+def test_registered():
+    for s in ZETA_ODD:
+        t = f"zeta{s}"
+        assert t in REGISTRY, t
+        assert t in SUPPORTED_TYPES, t
+        assert REGISTRY[t].integral_assistant is not None
+        assert REGISTRY[t].n_vars == 2
+    for t in ("catalan", "pi_n"):
+        assert t in REGISTRY and t in SUPPORTED_TYPES
+    print("[OK] 全部奇 ζ / catalan / pi_n 已注册并挂对数核助手")
+
+
+def test_zeta3_table():
+    # 文章表行1：∫ x(a+bx²)ln²x/(1+x²) = (3/16 a − 3/16 b)ζ3 + b/4
+    r1 = log_kernel_integral(x * (a + b * x ** 2), x, 3, Z)
+    art1 = sp.Rational(3, 16) * a * Z - sp.Rational(3, 16) * b * Z + sp.Rational(1, 4) * b
+    assert sp.simplify(r1 - art1) == 0
+
+    # 行2：∫ x³(a+bx²)ln²x/(1+x²) = (−3/16 a + 3/16 b)ζ3 + a/4 − 7b/32
+    r2 = log_kernel_integral(x ** 3 * (a + b * x ** 2), x, 3, Z)
+    art2 = (-sp.Rational(3, 16) * a + sp.Rational(3, 16) * b) * Z \
+        + sp.Rational(1, 4) * a - sp.Rational(7, 32) * b
+    assert sp.simplify(r2 - art2) == 0
+    print("[OK] ζ(3) 两行闭式与文章表一致")
+
+
+def test_zeta5_table():
+    # 文章表 ζ(5) 四行（ln⁴x 核，m 奇）
+    cases = [
+        # 行1：∫ x(a+bx²)ln⁴x/(1+x²) = 45/64(a−b)ζ5 + 3b/4
+        (x * (a + b * x ** 2),
+         sp.Rational(45, 64) * (a - b) * Z5 + sp.Rational(3, 4) * b),
+        # 行2：∫ x³(a+bx²) = 45/64(−a+b)ζ5 + 3a/4 − 93b/128
+        (x ** 3 * (a + b * x ** 2),
+         sp.Rational(45, 64) * (-a + b) * Z5 + sp.Rational(3, 4) * a
+         - sp.Rational(93, 128) * b),
+        # 行3：∫ x(1−x²)(a+bx²) = 45/32(a−b)ζ5 − 3a/4 + 189b/128
+        (x * (1 - x ** 2) * (a + b * x ** 2),
+         sp.Rational(45, 32) * (a - b) * Z5 - sp.Rational(3, 4) * a
+         + sp.Rational(189, 128) * b),
+        # 行4：∫ x³(1−x²)(a+bx²) = 45/32(−a+b)ζ5 + 189a/128 − 7549b/5184
+        (x ** 3 * (1 - x ** 2) * (a + b * x ** 2),
+         sp.Rational(45, 32) * (-a + b) * Z5 + sp.Rational(189, 128) * a
+         - sp.Rational(7549, 5184) * b),
+    ]
+    for i, (P, art) in enumerate(cases, 1):
+        r = log_kernel_integral(P, x, 5, Z5, log_inv=False)
+        assert sp.simplify(r - art) == 0, f"ζ(5) 行{i}不一致:\n{r}\n{art}"
+    print("[OK] ζ(5) 四行闭式与文章表一致")
+
+
+def test_zeta7_numeric():
+    """ζ(7) 核 s=7（ln⁶x）：助手闭式与数值积分对照（通用积分器对 ln⁶ 核偏重）。"""
+    mp.mp.dps = 20
+    cases = [
+        (x * (a + b * x ** 2), 1, 0),
+        (x * (a + b * x ** 2), 0, 1),
+        (x ** 3 * (1 - x ** 2) * (a + b * x ** 2), 1, 0),
+    ]
+    for P, av, bv in cases:
+        closed = sp.N(log_kernel_integral(P, x, 7, Z7, log_inv=False)
+                      .subs({a: av, b: bv}))
+        f = sp.lambdify(x, P.subs({a: av, b: bv}) * sp.log(x) ** 6 / (1 + x ** 2),
+                        modules=["mpmath"])
+        num = mp.quad(f, [0, 1])
+        assert abs(closed - num) < 1e-10, f"ζ(7) 核数值不符: {closed} vs {num}"
+    print("[OK] ζ(7) ln⁶x 核闭式与数值积分一致")
+
+
+def test_zeta9_numeric():
+    """ζ(9) 核 s=9（ln⁸x）：助手闭式与数值积分对照。"""
+    mp.mp.dps = 20
+    cases = [
+        (x * (a + b * x ** 2), 1, 0),
+        (x * (a + b * x ** 2), 0, 1),
+        (x ** 3 * (1 - x ** 2) * (a + b * x ** 2), 1, 0),
+    ]
+    for P, av, bv in cases:
+        closed = sp.N(log_kernel_integral(P, x, 9, Z9, log_inv=False)
+                      .subs({a: av, b: bv}))
+        f = sp.lambdify(x, P.subs({a: av, b: bv}) * sp.log(x) ** 8 / (1 + x ** 2),
+                        modules=["mpmath"])
+        num = mp.quad(f, [0, 1])
+        assert abs(closed - num) < 1e-10, f"ζ(9) 核数值不符: {closed} vs {num}"
+    print("[OK] ζ(9) ln⁸x 核闭式与数值积分一致")
+
+
+def test_zeta11_numeric():
+    """ζ(11) 核 s=11（ln¹⁰x）：助手闭式与数值积分对照。"""
+    mp.mp.dps = 20
+    cases = [
+        (x * (a + b * x ** 2), 1, 0),
+        (x * (a + b * x ** 2), 0, 1),
+        (x ** 3 * (1 - x ** 2) * (a + b * x ** 2), 1, 0),
+    ]
+    for P, av, bv in cases:
+        closed = sp.N(log_kernel_integral(P, x, 11, Z11, log_inv=False)
+                      .subs({a: av, b: bv}))
+        f = sp.lambdify(x, P.subs({a: av, b: bv}) * sp.log(x) ** 10 / (1 + x ** 2),
+                        modules=["mpmath"])
+        num = mp.quad(f, [0, 1])
+        assert abs(closed - num) < 1e-10, f"ζ(11) 核数值不符: {closed} vs {num}"
+    print("[OK] ζ(11) ln¹⁰x 核闭式与数值积分一致")
+
+
+def test_zeta_high_numeric():
+    """ζ(13)…ζ(117) 核：助手闭式与 mpmath 数值积分对照。"""
+    mp.mp.dps = 40
+    zetas = {13: Z13, 15: Z15, 17: Z17, 19: Z19, 21: Z21,
+             23: sp.zeta(23), 25: sp.zeta(25), 27: sp.zeta(27), 29: sp.zeta(29),
+             31: sp.zeta(31), 33: sp.zeta(33), 35: sp.zeta(35), 37: sp.zeta(37),
+             39: sp.zeta(39), 41: sp.zeta(41), 43: sp.zeta(43), 45: sp.zeta(45),
+             47: sp.zeta(47), 49: sp.zeta(49), 51: sp.zeta(51), 53: sp.zeta(53),
+             55: sp.zeta(55), 57: sp.zeta(57), 59: sp.zeta(59), 61: sp.zeta(61),
+             63: sp.zeta(63), 65: sp.zeta(65), 67: sp.zeta(67), 69: sp.zeta(69),
+             71: sp.zeta(71), 73: sp.zeta(73), 75: sp.zeta(75), 77: sp.zeta(77),
+             79: sp.zeta(79), 81: sp.zeta(81), 83: sp.zeta(83), 85: sp.zeta(85),
+             87: sp.zeta(87), 89: sp.zeta(89), 91: sp.zeta(91), 93: sp.zeta(93),
+             95: sp.zeta(95), 97: sp.zeta(97), 99: sp.zeta(99), 101: sp.zeta(101),
+             103: sp.zeta(103), 105: sp.zeta(105), 107: sp.zeta(107),
+             109: sp.zeta(109), 111: sp.zeta(111), 113: sp.zeta(113),
+             115: sp.zeta(115), 117: sp.zeta(117)}
+    for s, Z in zetas.items():
+        cases = [
+            (x * (a + b * x ** 2), 1, 0),
+            (x * (a + b * x ** 2), 0, 1),
+            (x ** 3 * (1 - x ** 2) * (a + b * x ** 2), 1, 0),
+        ]
+        for P, av, bv in cases:
+            closed = sp.N(log_kernel_integral(P, x, s, Z, log_inv=False)
+                          .subs({a: av, b: bv}))
+            f = sp.lambdify(x, P.subs({a: av, b: bv}) * sp.log(x) ** (s - 1)
+                            / (1 + x ** 2), modules=["mpmath"])
+            num = mp.quad(f, [0, 1])
+            tol = 1e-8 * max(1, abs(num))
+            assert abs(closed - num) < tol, f"ζ({s}) 核数值不符: {closed} vs {num}"
+    print("[OK] ζ(13)…ζ(117) 核闭式与数值积分一致")
+
+
+def test_catalan_table():
+    # n=1：∫ x²(1−x²)(a+bx²)ln(1/x)/(1+x²) = (−2a+2b)C + 17a/9 − 409b/225
+    cat = log_kernel_integral(x ** 2 * (1 - x ** 2) * (a + b * x ** 2),
+                              x, 2, C, log_inv=True)
+    art = (-2 * a + 2 * b) * C + sp.Rational(17, 9) * a - sp.Rational(409, 225) * b
+    assert sp.simplify(cat - art) == 0
+    print("[OK] Catalan 行闭式与文章表一致")
+
+
+def test_pi_n_table():
+    P2 = a + b * x ** 2
+    cases = [
+        # N, 多项式, 文章闭式
+        (2, x * P2, (a - b) * sp.pi ** 2 / 48 + b / 4),
+        (2, x ** 3 * P2, (-a + b) * sp.pi ** 2 / 48 + a / 4 - 3 * b / 16),
+        (3, P2, (a - b) * sp.pi ** 3 / 16 + 2 * b),
+        (3, x ** 2 * P2, (-a + b) * sp.pi ** 3 / 16 + 2 * a - 52 * b / 27),
+        (4, x * P2, 7 * (a - b) * sp.pi ** 4 / 1920 + 3 * b / 8),
+        (4, x ** 3 * P2, 7 * (-a + b) * sp.pi ** 4 / 1920 + 3 * a / 8 - 45 * b / 128),
+        (5, P2, 5 * (a - b) * sp.pi ** 5 / 64 + 24 * b),
+        (5, x ** 2 * P2, 5 * (-a + b) * sp.pi ** 5 / 64 + 24 * a - 1936 * b / 81),
+    ]
+    for N, P, art in cases:
+        r = pi_n_integral(P, x, N)
+        assert sp.simplify(r - art) == 0, f"pi^{N} 行不一致:\n{r}\n{art}"
+    print("[OK] π²/π³/π⁴/π⁵ 八行闭式与文章表一致")
+
+
+def test_tight_bounds():
+    """文章紧例：系数贴近常数，需较高幂次；助手闭式现场积分，不走通用积分器。"""
+    rz = solve_request(REGISTRY, "zeta3", "3", ">", "119/99",
+                       max_order=12, timeout=60)
+    assert rz["success"], rz
+    rc = solve_request(REGISTRY, "catalan", "3", "<", "109/119",
+                        max_order=12, timeout=60)
+    assert rc["success"], rc
+    rp = solve_request(REGISTRY, "pi_n", "3", ">", "31",
+                       max_order=12, timeout=60)
+    assert rp["success"], rp
+    print("[OK] 紧界 ζ(3)>119/99、C<109/119、π³>31 端到端出证通过")
+
+
+def test_end_to_end_loose():
+    for s in ZETA_ODD:
+        rs = solve_request(REGISTRY, f"zeta{s}", str(s), ">", "1", timeout=30)
+        assert rs["success"], f"ζ({s})>1 求解失败"
+        assert "zeta" in rs["equation"].lower() or "\\zeta" in rs["equation"]
+
+    rc = solve_request(REGISTRY, "catalan", "3", "<", "1", timeout=30)
+    assert rc["success"]
+
+    for N, op, rat in [(2, ">", "9"), (3, "<", "32"), (4, "<", "98"), (5, ">", "300")]:
+        rn = solve_request(REGISTRY, "pi_n", str(N), op, rat, timeout=30)
+        assert rn["success"], f"pi^{N} {op} {rat} 求解失败"
+    print("[OK] 宽松界全部奇 ζ>1、C<1、π²>9、π³<32、π⁴<98、π⁵>300 端到端出证通过")
+
+
+def test_zeta_text_leaf():
+    """自由文本 ζ(s) 叶子识别：覆盖高次续挂（87+）与新批次 111+，偶次不进奇 ζ 工厂。"""
+    from orchestrator.expression import parse_side
+    for s in (87, 109, 111, 113, 115, 117):
+        for text in (f"ζ({s})", f"zeta{s}"):
+            leaf = parse_side(text).as_leaf()
+            assert leaf is not None and leaf.type_name == f"zeta{s}", text
+    # 偶次 ζ(2) 由 pi_n 覆盖，不应误识别为未注册的 zeta2
+    leaf2 = parse_side("ζ(2)").as_leaf()
+    assert leaf2 is None or leaf2.type_name != "zeta2"
+    print("[OK] ζ 自由文本叶子识别（含 87+ 高次续挂与 111+ 新批次）")
+
+
+def main() -> int:
+    test_registered()
+    test_zeta3_table()
+    test_zeta5_table()
+    test_zeta7_numeric()
+    test_zeta9_numeric()
+    test_zeta11_numeric()
+    test_zeta_high_numeric()
+    test_catalan_table()
+    test_pi_n_table()
+    test_tight_bounds()
+    test_end_to_end_loose()
+    test_zeta_text_leaf()
+    print("\n特殊常数（助手 B）用例通过。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
