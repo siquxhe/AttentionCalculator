@@ -290,7 +290,7 @@ python server/cli.py --type e --power 9 --comparison "<" --rational 25 --max-ord
 
 ## 附录 A：与线上 `zhuyidao.net` 瘦客户端的关系
 
-根目录旧版 `SKILL.md` / `references/API.md` / `scripts/remote_client.py` 曾是线上服务的薄客户端。2026-12-12 实测：
+线上旧服务的客户端与旧版文档曾是同一套薄客户端口径（`scripts/remote_client.py` 至今仍是纯远程客户端；`SKILL.md` 与本文件已改写为本地 104 类契约）。2026-12-12 实测：
 
 - `http://zhuyidao.net/` 返回 `308` 跳转到 `https://zhuyidao.net/`（Caddy 反代 + waitress，响应头 `X-Zhuyidao-Version` 为部署版本哈希，64 位十六进制）。
 - 旧接口为两步：`POST /calculate`（表单 `type,power,comparison,rational`）返回 `{success,type,parameters,equations}`，再 `GET /get_integral_image?<parameters>&type&coef&comparison&rational` 返回 `{equation}`。
@@ -309,7 +309,7 @@ python server/cli.py --type e --power 9 --comparison "<" --rational 25 --max-ord
 
 - 后端类型校验实测：`arsinh_q`、`arcosh_q`、`zeta5`、`lemniscate`、`pi_over_varpi` 均返回 `400 {"error":"无效的证明类型"}`；`varpi`、`gauss`、`sin_q_degree` 能通过类型校验（测试参数命中「不等号方向反了」业务错误，而非类型错误）。
 - 结论：**线上旧后端 ≠ 本地 `server/` 104 类核心**。本文件描述的是本地契约；`scripts/remote_client.py` 仍可用于旧远程 29 类，但不适用于本契约。若要把 104 类通过 HTTP 暴露，需要在 `server/` 之外另写 HTTP 适配层并部署（当前仓库无任何 Flask/FastAPI/`http.server` 服务）。
-- 根目录 `README.md` 仍按旧远程服务描述为「29 种类型」，本次按要求只同步 `SKILL.md` 与本文件，未改动它。
+- 根目录 `README.md` 与 `scripts/remote_client.py` 已于 2026-12-12 同步到双轨口径：README 改为本地 `server/` 104 类核心优先、并保留线上旧服务（29 类）章节；`remote_client.py` 的 HTTP 逻辑不变（仍是纯远程瘦客户端），仅更新模块说明与 `--help`，标注旧 29 类口径并指向本地入口。
 
 ---
 

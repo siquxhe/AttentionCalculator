@@ -1,9 +1,22 @@
 #!/usr/bin/env python3
 """
-Thin client for the hosted 注意力计算器 service.
+Thin client for the LEGACY hosted 注意力计算器 service (zhuyidao.net).
 
 This script contains no proof-search logic and no coefficient tables. It only
 submits user parameters to the hosted API and prints the returned LaTeX proof.
+
+Two-track note (2026-12):
+- This client talks to the original hosted backend, which exposes the original
+  29-type vocabulary (incl. varpi / gauss / degree trig). It rejects the newer
+  local-core keys such as arsinh_q / arcosh_q / zeta5 / lemniscate /
+  pi_over_varpi with HTTP 400 "无效的证明类型".
+- The independent LOCAL solver core (104 basic types + chain leaves +
+  decomposition) lives in ``server/`` and has no HTTP interface. Use
+  ``python server/cli.py`` (single basic type) or
+  ``python server/orchestrator/agent.py --text/--json`` (natural language /
+  JSON, supports power2) instead. See SKILL.md and references/API.md.
+- The two backends are independent; this script intentionally stays a
+  remote-only thin client and does not call the local core.
 """
 
 from __future__ import annotations
@@ -61,7 +74,21 @@ def as_math_block(equation: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Call the remote 注意力计算器 API.")
+    parser = argparse.ArgumentParser(
+        description=(
+            "调用线上旧版注意力计算器服务（zhuyidao.net，仅旧 29 类词表）的瘦客户端；"
+            "本地 104 类核心请改用 server/cli.py 或 server/orchestrator/agent.py。"
+        ),
+        epilog="""\
+示例（线上旧服务，29 类旧词表）:
+  python scripts/remote_client.py --type pi --power 1 --comparison ">" --rational 3
+本地 104 类核心（离线，需 sympy）:
+  python server/cli.py --type pi --power 1 --comparison ">" --rational 3
+  python server/orchestrator/agent.py --text "证明 π > 3"
+注意: 线上后端不支持 arsinh_q 等新增键（返回 400 无效的证明类型）；
+      旧 29 类清单与差异见 references/API.md 附录 A。""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument("--base-url", default="http://zhuyidao.net")
     parser.add_argument("--type", required=True)
     parser.add_argument("--power", required=True)
