@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import copy
+
 from core.solver import solve_request
 from specs.registry import REGISTRY
 
@@ -16,10 +18,14 @@ from .schema import (DECOMPOSE_SCHEMA, EXECUTE_PLAN_SCHEMA, REQUEST_SCHEMA,
 
 def solve_basic_inequality(type: str, power: str, comparison: str, rational: str,
                            power2: str | None = None,
-                           target: dict | None = None) -> dict:
-    """求解一条基本型不等式，返回积分证明（LaTeX）。"""
+                           target: dict | None = None,
+                           max_order: int = 6) -> dict:
+    """求解一条基本型不等式，返回积分证明（LaTeX）。
+
+    ``max_order`` 透传求解核心的 m/n 幂次搜索上限（紧界常数可能需要更高阶）。
+    """
     return solve_request(REGISTRY, type, power, comparison, rational,
-                         power2=power2, target=target)
+                         max_order=max_order, power2=power2, target=target)
 
 
 def list_supported_types() -> dict:
@@ -36,21 +42,15 @@ def decompose_inequality(expression: str) -> dict:
     return decompose(expression, REGISTRY).to_dict()
 
 
-def execute_plan(goals: list[dict], plan: dict | None = None) -> dict:
-    """逐条求解分解计划中的子目标；全部成功后按计划类型合并证明。
+def _solve_goals(goals: list[dict], max_order: int):
+    """逐条求解子目标，返回 ``(results, solved_items, skipped)``。
 
     - ``intermediate=true``：含待选有理界占位符，跳过不求解；
-    - ``analytic=true``：包络矩解析中间步，按文章包络线非负成立，不交求解核心；
-    - ``plan.kind == "chain"``：辅助基本型界按恒等式线性合并（:func:`merge_chain`）；
-      其余多子目标按同核积分体重构合并（:func:`merge_plan`）。
-    含占位符、存在未解出子目标或仅一条基本型时，保持逐条返回。
+    - ``analytic=true``：包络矩解析中间步，按文章包络线非负成立，不交求解核心。
     """
     results = []
     solved_items = []
     skipped = False
-    plan = plan or {}
-    is_chain = plan.get("kind") == "chain" and plan.get("chain")
-
     for goal in goals:
         req = goal["request"]
         if goal.get("analytic"):
@@ -72,7 +72,7 @@ def execute_plan(goals: list[dict], plan: dict | None = None) -> dict:
             })
             continue
         try:
-            outcome = solve_basic_inequality(**req)
+            outcome = solve_basic_inequality(**req, max_order=max_order)
             solved = outcome.get("success", False)
         except Exception as exc:  # 单子目标无解/超时：记录未解出，不中断整条计划
             outcome = {"success": False, "error": getattr(exc, "code", str(exc)),
@@ -82,6 +82,72 @@ def execute_plan(goals: list[dict], plan: dict | None = None) -> dict:
         if solved:
             solved_items.append({"result": outcome, "request": req,
                                  "weight": goal.get("weight") or "1"})
+    return results, solved_items, skipped
+
+
+def _all_solved(results: list[dict]) -> bool:
+    return bool(results) and all(r.get("solved") for r in results)
+
+
+def _shared_bound_pair(goals: list[dict], plan: dict) -> bool:
+    """是否为 pair/ratio 两条共享同一有理中间界的可执行子目标。"""
+    if plan.get("kind") not in ("pair", "ratio"):
+        return False
+    concrete = [g for g in goals
+                if not g.get("analytic") and not g.get("intermediate")]
+    if len(concrete) < 2:
+        return False
+    bounds = {g["request"].get("rational") for g in concrete}
+    return len(bounds) == 1
+
+
+def _rewrite_pair_bound(goals: list[dict], bound: str) -> list[dict]:
+    """深拷贝子目标并把共享中间界统一改写为 ``bound``（不污染调用方计划）。"""
+    trial = copy.deepcopy(goals)
+    for goal in trial:
+        if not goal.get("analytic") and not goal.get("intermediate"):
+            goal["request"]["rational"] = bound
+    return trial
+
+
+def execute_plan(goals: list[dict], plan: dict | None = None,
+                 max_order: int = 6) -> dict:
+    """逐条求解分解计划中的子目标；全部成功后按计划类型合并证明。
+
+    - ``intermediate=true``：含待选有理界占位符，跳过不求解；
+    - ``analytic=true``：包络矩解析中间步，按文章包络线非负成立，不交求解核心；
+    - ``plan.kind == "chain"``：辅助基本型界按恒等式线性合并（:func:`merge_chain`）；
+      其余多子目标按同核积分体重构合并（:func:`merge_plan`）。
+    - pair/ratio 共享中间界首遍未全解时，若计划带 ``pair_search`` 候选界，自动换界
+      并把幂次上限提升到 ``max(max_order, 12)`` 重试（紧界常数如 ϖ 需更高阶）。
+    含占位符、存在未解出子目标或仅一条基本型时，保持逐条返回。
+    """
+    plan = plan or {}
+    is_chain = plan.get("kind") == "chain" and plan.get("chain")
+
+    results, solved_items, skipped = _solve_goals(goals, max_order)
+
+    pair_retry = None
+    pair_search = plan.get("pair_search")
+    if (not skipped and not _all_solved(results) and pair_search
+            and _shared_bound_pair(goals, plan)):
+        tried = {g["request"].get("rational") for g in goals
+                 if not g.get("analytic") and not g.get("intermediate")}
+        escalated = max(max_order, 12)
+        for bound in pair_search.get("candidates", []):
+            if bound in tried:
+                continue
+            trial = _rewrite_pair_bound(goals, bound)
+            r2, si2, sk2 = _solve_goals(trial, escalated)
+            if not sk2 and _all_solved(r2):
+                results, solved_items, skipped = r2, si2, sk2
+                pair_retry = {
+                    "chosen": bound,
+                    "order": escalated,
+                    "candidates": pair_search.get("candidates", []),
+                }
+                break
+            tried.add(bound)
 
     merged = None
     merge_skip_reason = ""
@@ -108,11 +174,16 @@ def execute_plan(goals: list[dict], plan: dict | None = None) -> dict:
     else:
         note = "逐条求解子目标；含占位符、未解出子目标或仅一条基本型时不合并证明。"
 
+    if pair_retry is not None and merged is None:
+        note += (f" 共享中间界首遍未全解，已换用 c={pair_retry['chosen']} "
+                 f"并提升至 order={pair_retry['order']} 重试成功。")
+
     return {
         "success": True,
         "combined": merged is not None,
         "merged": merged,
         "merge_skipped_reason": merge_skip_reason or None,
+        "pair_retry": pair_retry,
         "note": note,
         "results": results,
     }

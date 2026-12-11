@@ -126,12 +126,33 @@ def test_gauss_ratio_execute() -> None:
     print("[OK] G<1 execute_plan 两条子目标均出证，根式核合并安全跳过")
 
 
+def test_gauss_ratio_tight_lower_execute() -> None:
+    """G>4/5 紧下界：规划器默认选最简 c=13/5（ϖ 下界核在 order≤12 不可证）。
+
+    执行器应经 pair_search 候选界换用靠近可行区间下端的 c，并把幂次提升到
+    order=12，使 ϖ 与 (4/5)π 两条子目标均出证；选中的 c 必须落在 (4π/5, ϖ)。
+    """
+    plan = decompose("G > 4/5", REGISTRY)
+    pd = plan.to_dict()
+    assert plan.kind == "ratio" and pd.get("pair_search"), pd
+    out = execute_plan(pd["sub_goals"], pd, max_order=6)
+    assert all(r["solved"] for r in out["results"]), out["results"]
+    assert out.get("pair_retry"), out
+    chosen = out["pair_retry"]["chosen"]
+    cval = float(sp.Rational(chosen))
+    assert 4.0 * float(sp.pi) / 5.0 < cval < float(VARPI), chosen
+    types = {r["request"]["type"] for r in out["results"]}
+    assert types == {"lemniscate", "pi"}, types
+    print(f"[OK] G>4/5 候选界重试 c={chosen} order={out['pair_retry']['order']} 双目标出证")
+
+
 def main() -> int:
     for type_name, power, comp, rational, label in CASES:
         run_case(type_name, power, comp, rational, label)
     test_leaf_routing()
     test_gauss_ratio()
     test_gauss_ratio_execute()
+    test_gauss_ratio_tight_lower_execute()
     print("\nϖ 落地与 G 比值路由用例全部通过。")
     return 0
 

@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 import sympy as sp
 
 from core.rational import parse_rational
-from .bounds import middle_rational, split_product_n
+from .bounds import middle_rational, rational_in_interval, split_product_n
 from .expression import Leaf, Side, parse_side
 from .schema import SUPPORTED_TYPES
 
@@ -78,6 +78,7 @@ class Plan:
     transform: str | None = None      # 结构化变形提示（如幂次取对数）
     promoted: bool = False            # 是否已从子计划提升可执行子目标
     chain: dict | None = None         # 链式合并元数据（family/方向/原子权重关系）
+    pair_search: dict | None = None    # pair/ratio 共享中间界候选集（执行器失败时换界重试）
 
     def to_dict(self) -> dict:
         return {
@@ -92,6 +93,7 @@ class Plan:
             "transform": self.transform,
             "promoted": self.promoted,
             "chain": self.chain,
+            "pair_search": self.pair_search,
         }
 
 
@@ -309,17 +311,57 @@ def _product_numeric(prod: Side, registry: dict | None) -> float | None:
     return val
 
 
-def _fill_pair(goals: list[SubGoal], l: Leaf, r: Leaf, registry: dict | None) -> None:
-    """估算两侧数值，用 Stern–Brocot 选中间有理数 c 回填；填不出则保留占位符。"""
+def _fill_pair(goals: list[SubGoal], l: Leaf, r: Leaf,
+               registry: dict | None) -> tuple[sp.Rational | None, float | None, float | None]:
+    """估算两侧数值，用 Stern–Brocot 选中间有理数 c 回填；填不出则保留占位符。
+
+    返回 ``(c, vl, vr)`` 供 :func:`_pair_plan` 记录候选界区间；填不出时 c 为 None。
+    """
     vl, vr = _leaf_numeric(l, registry), _leaf_numeric(r, registry)
     if vl is None or vr is None or vl == vr:
-        return
+        return None, vl, vr
     c = middle_rational(min(vl, vr), max(vl, vr))
     if c is None:
-        return
+        return None, vl, vr
     for g in goals:
         g.request["rational"] = str(c)
         g.intermediate = False
+    return c, vl, vr
+
+
+def _build_pair_search(lo: float, hi: float, first_c: str) -> dict | None:
+    """为 pair/ratio 共享中间界构造一组候选有理数（仅选界用，不参与证明判定）。
+
+    首候选为最简中间值；其后在区间下端、中部、上端各取一个小分母有理数。紧界
+    pair（如 G=ϖ/π>4/5）两侧核的证明难度不对称：靠近下端的 c 让“下界型”常数
+    （ϖ）更易证，靠近上端的 c 让“上界型”常数更易证，故两端都备候选，交执行器
+    在首遍失败时逐个换界并提升幂次重试。浮点区间只用于挑候选，最终是否成立由
+    求解核心在有理数精确运算下独立验收。
+    """
+    if hi <= lo:
+        return None
+    width = hi - lo
+    candidates: list[str] = []
+
+    def add(value) -> None:
+        if value is None:
+            return
+        s = str(value)
+        if s not in candidates:
+            candidates.append(s)
+
+    add(sp.Rational(first_c))
+    for a, b in (
+        (lo, lo + 0.30 * width),
+        (lo + 0.05 * width, lo + 0.22 * width),
+        (lo + 0.35 * width, lo + 0.65 * width),
+        (hi - 0.22 * width, hi - 0.05 * width),
+        (hi - 0.30 * width, hi),
+    ):
+        add(rational_in_interval(a, b, 1000))
+    if len(candidates) <= 1:
+        return None
+    return {"lo": lo, "hi": hi, "candidates": candidates}
 
 
 def _pair_plan(l: Leaf, r: Leaf, op: str, raw: str,
@@ -339,9 +381,12 @@ def _pair_plan(l: Leaf, r: Leaf, op: str, raw: str,
                           note="与上一条共享同一中间值 c"),
         ]
         inference = f"取中间有理数 c：先证 {l.latex} < c，再证 c < {r.latex}，同向传递即得 {l.latex} < {r.latex}。"
-    _fill_pair(goals, l, r, registry)
+    c, vl, vr = _fill_pair(goals, l, r, registry)
+    pair_search = None
+    if c is not None and vl is not None and vr is not None:
+        pair_search = _build_pair_search(min(vl, vr), max(vl, vr), str(c))
     return Plan(status="decomposed", kind="pair", raw=raw, sub_goals=goals,
-                assumptions=[], inference=inference)
+                assumptions=[], inference=inference, pair_search=pair_search)
 
 
 def _ratio_plan(ratio: Side, r_side: Side, op: str, raw: str,

@@ -206,6 +206,10 @@ def _solve_one(spec: TypeSpec, power: str, comparison: str,
     else:
         C = spec.constant(q)
         basis = [C] + spec.basis(q)
+    # 标准角自变量可能让主常数自动求值为有理数（如 sin(π/6)=1/2、cos(π/3)=1/2）。
+    # 有理“基准原子”不携带超越信息，应折叠进常数项；否则 _decompose 会把它当
+    # 自由基准列，线性系统退化（q=1/6 的角度制 sin30° 即此情形）。
+    basis = [b for b in basis if not getattr(b, "is_Rational", False)]
     if target is not None:
         # 链式子目标：显式多基准目标差式（主常数 + 各辅助基准 + 常数项）。
         # 系数可为有理数或二次域 K 内代数数（Route A），不强制 Rational。
@@ -216,6 +220,13 @@ def _solve_one(spec: TypeSpec, power: str, comparison: str,
         target = sp.expand(expr)
     else:
         target = _build_target(spec, q, comparison, r, q2)
+
+    # 严格不等号在两端恰好相等时不成立（典型：标准角 sin30°=1/2 与右端 r=1/2）。
+    # 目标差式恒为 0 时不存在严格正的积分证明，直接判无解，避免返回 0=0>0 的退化
+    # 证书；solve_request 仍会按既有逻辑尝试反向（反向同样为 0，最终如实报错）。
+    if sp.simplify(target) == 0:
+        raise SolverError("no_nonnegative_polynomial",
+                          "目标差式为 0：严格不等式两端相等，无严格正证明")
 
     if comparison not in (">", "<"):
         raise SolverError("bad_argument", f"不等号方向非法: {comparison}")
@@ -268,13 +279,33 @@ def _solve_one(spec: TypeSpec, power: str, comparison: str,
                 if len(sol_list) != 1:
                     continue
                 sol_vals = sol_list[0]
-                if len(sol_vals) != len(syms) or any(v.free_symbols for v in sol_vals):
-                    continue  # 无唯一闭式解
+                if len(sol_vals) != len(syms):
+                    continue
+                # 欠定系统（典型：标准角使主常数 C 自动求值为有理数、有理基准列
+                # 已在上方折叠，方程数少于待定系数数）：linsolve 返回含自由符号的
+                # 参数解。取自由变量为 0 的一个基本特解，再交给非负判定与严格等式
+                # 校验把关；不满足则继续尝试下一组 (m,n)。定解系统仍走唯一解路径。
+                free = set()
+                for v in sol_vals:
+                    free |= v.free_symbols
+                if free:
+                    if not free.issubset(set(syms)):
+                        continue
+                    sol_vals = tuple(
+                        sp.simplify(v.subs({f: 0 for f in free}))
+                        for v in sol_vals
+                    )
                 # 解为纯标量即可：有理数（既有类型）或二次域 K 内代数数（Route A）。
                 coeffs: dict = {}
+                scalar_ok = True
                 for i, v in enumerate(syms):
                     val = sp.simplify(sol_vals[i])
+                    if val.free_symbols:
+                        scalar_ok = False
+                        break
                     coeffs[v] = sp.Rational(val) if val.is_rational else val
+                if not scalar_ok:
+                    continue
 
                 if not spec.nonnegative(coeffs):
                     continue
