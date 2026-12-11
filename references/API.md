@@ -1,128 +1,327 @@
-# 注意力计算器 Remote API
+# 注意力计算器本地求解核心 API（`server/`）
 
-This file documents how the skill calls the hosted service. It intentionally documents only public request/response behavior. It does not contain any proof-search logic or coefficient data.
+本文件描述仓库内**本地确定性求解核心** `server/` 的对外契约：输入一条「常数/函数 vs 有理数」的不等式，返回恒非负定积分证明的 LaTeX。核心**没有 HTTP 服务**，通过 Python 函数工具、编排层 CLI 或求解器 CLI 调用。
 
-## Supported Proof Types
+> 线上 `http://zhuyidao.net`（现 308 跳转 `https://`）是上游旧版瘦客户端服务，当前仅 29 类，与本文件的 104 类本地契约不是同一后端；旧远程接口见文末[附录 A](#附录-a与线上-zhuyidaonet-瘦客户端的关系)。
+
+---
+
+## 1. 运行环境
+
+- Python 3.13，依赖 `sympy`（另用 `mpmath`）。
+- 在仓库根目录运行；建议设置 `PYTHONPATH=server`：
+
+  ```powershell
+  # PowerShell
+  $env:PYTHONPATH='server'
+  ```
+
+  ```bash
+  # bash
+  export PYTHONPATH=server
+  ```
+
+- 直接运行 `python server/cli.py` 时脚本目录会自动加入 `sys.path`；在外部导入 `orchestrator`/`specs` 包或用 `python -m` 时必须设置 `PYTHONPATH`。
+
+---
+
+## 2. 支持的类型
+
+### 2.1 104 个基本型（结构化 `type` 枚举）
+
+权威来源：`server/orchestrator/schema.py::SUPPORTED_TYPES` 与 `server/specs/registry.py::REGISTRY`。二者机器核对均为 **104 项、集合相等、无重复**。结构化请求的 `type` 必须取自下表（顺序即 `SUPPORTED_TYPES` 顺序）：
 
 ```text
-pi, e, pi_n, e_q, ln_q, ln_q_square,
-sin_q, cos_q, tan_q, cot_q,
-sin_q_degree, cos_q_degree,
-sin_pi_q, cos_pi_q,
-arctan_q, arccot_q,
-sinh_q, cosh_q, tanh_q, coth_q,
-artanh_q, arcoth_q, arsinh_q,
-gamma, golden, catalan, zeta3, e_pi, varpi, gauss
+pi, e, e_q, e_pi, e_sin_q, e_cos_q,
+ln_q, ln_q_square, ln_q_cube, ln_q_fourth, ln_q_fifth, ln_q_sixth,
+ln_q_seventh, ln_q_eighth, ln_q_ninth, ln_q_tenth, ln_q_eleventh,
+ln_q_twelfth, ln_q_thirteenth, ln_q_fourteenth, ln_q_fifteenth,
+sin_q, cos_q, cos_pi_q, sin_pi_q, sinh_q, cosh_q,
+tan_q, cot_q, tanh_q, coth_q,
+arctan_q, arccot_q, artanh_q, arcoth_q, arsinh_q, arcosh_q, arcsin_q,
+zeta3, zeta5, zeta7, zeta9, zeta11, zeta13, zeta15, zeta17, zeta19,
+zeta21, zeta23, zeta25, zeta27, zeta29, zeta31, zeta33, zeta35, zeta37,
+zeta39, zeta41, zeta43, zeta45, zeta47, zeta49, zeta51, zeta53, zeta55,
+zeta57, zeta59, zeta61, zeta63, zeta65, zeta67, zeta69, zeta71, zeta73,
+zeta75, zeta77, zeta79, zeta81, zeta83, zeta85, zeta87, zeta89, zeta91,
+zeta93, zeta95, zeta97, zeta99, zeta101, zeta103, zeta105, zeta107,
+zeta109, zeta111, zeta113, zeta115, zeta117,
+catalan, pi_n, psi13, pow_q, gamma, golden, lemniscate, pi_over_varpi
 ```
 
-## Step 1: Calculate
+### 2.2 类型含义与 `power` / `power2` 角色
 
-Endpoint:
+`power` 对 `pi`/`e`/常数型是**有理系数**（无系数填 `"1"`），对自变量型是**自变量 `q`**；双参数类型另用 `power2`。
 
-```text
-POST /calculate
-Content-Type: application/x-www-form-urlencoded
-```
-
-Form fields:
-
-| Field | Meaning | Example |
+| 家族 | 类型 | 含义与参数域 |
 | --- | --- | --- |
-| `type` | proof type | `pi` |
-| `power` | coefficient or argument | `1`, `3/2` |
-| `comparison` | `>` or `<` | `>` |
-| `rational` | rational number | `3`, `22/7` |
+| π/e 基础与幂 | `pi` | π（可带有理系数）与有理数比较；`power`=系数 |
+|  | `e` | e（可带有理系数）与有理数比较；`power`=系数 |
+|  | `pi_n` | π^N（N 为整数 ≥2，`ln^{N−1}(1/x)/(1+x²)` 核）；`power`=幂次 N |
+| 指数族 | `e_q` | e^q（q 为有理数）；`power`=q |
+|  | `e_pi` | e^{qπ}（q 有理，q=1 即 e^π；核区间 [0,π]）；`power`=q |
+|  | `e_sin_q` | e^{q1}·sin q2（双参数）；`power`=q1，`power2`=q2 |
+|  | `e_cos_q` | e^{q1}·cos q2（双参数）；`power`=q1，`power2`=q2 |
+| 对数族 | `ln_q` | ln q（q>1 有理）；`power`=q |
+|  | `ln_q_square` … `ln_q_fifteenth` | (ln q)^n，n=2…15（q>1 有理）；`power`=q |
+| 三角 / 双曲 / 反三角 | `sin_q` / `cos_q` | sin q / cos q（q 有理）；`power`=q |
+|  | `sin_pi_q` / `cos_pi_q` | sin(πq) / cos(πq)（0<q<1/2，核区间 [0,π/2]）；`power`=q |
+|  | `tan_q` / `cot_q` | tan q（要求 cos q>0）/ cot q；`power`=q |
+|  | `sinh_q` / `cosh_q` | sinh q / cosh q；`power`=q |
+|  | `tanh_q` / `coth_q` | tanh q / coth q；`power`=q |
+|  | `arctan_q` / `arccot_q` | arctan q / arccot q（q>0）；`power`=q |
+|  | `artanh_q` / `arcoth_q` | artanh q（−1<q<1）/ arcoth q（q>1）；`power`=q |
+|  | `arsinh_q` | arsinh q（q>0，平方根核）；`power`=q |
+|  | `arcosh_q` | arcosh q（q>1，系数域 Q(√(q²−1))）；`power`=q |
+|  | `arcsin_q` | arcsin q（0<q<1，平方根核）；`power`=q |
+| 奇次 ζ 族 | `zeta3` … `zeta117` | 黎曼 ζ(s)，s=3,5,…,117（共 58 个）；`ln^{s−1}x/(1+x²)` 核；常数型，`power` 通常为 `"1"` |
+| 特殊常数与有理幂 | `catalan` | 卡塔兰常数 C（`ln(1/x)/(1+x²)` 核）；常数型 |
+|  | `gamma` | 欧拉常数 γ（奇性核 + 多阶包络矩链式界）；常数型 |
+|  | `golden` | 黄金分割率 φ=(1+√5)/2（`√(4+x)` 核）；常数型 |
+|  | `psi13` | 三对数 ψ′(1/3)（`ln(1/x)/(1+x+x²)` 核，辅助基准 π²）；常数型 |
+|  | `lemniscate` | 双纽线周率 ϖ=2.622…（`1/√(1−x⁴)` Beta 核，下界型）；`power`=系数 |
+|  | `pi_over_varpi` | π/ϖ 双基准辅助核（residue 1/2 矩），补 ϖ 上界；`power`=`"1"` |
+|  | `pow_q` | 有理幂 q1^{q2}（q1>1、q2>0，双参数）；`power`=q1，`power2`=q2 |
 
-Successful response:
+> 各类型逐条中文说明另见 `server/orchestrator/schema.py::TYPE_DESCRIPTIONS`；架构与已接入清单见 `server/README.md`。
+
+### 2.3 五个链式叶子（不进注册表枚举）
+
+下列叶子**不是** `SUPPORTED_TYPES` 成员，不能作为结构化 `type` 直接调用 `solve_basic_inequality`（否则 `unsupported_type`）；它们由自由文本识别 + 分解规划拆成基本型子目标，再经链式合并出证：
+
+| 链式叶子 | 归约 / 恒等式 | 子目标 |
+| --- | --- | --- |
+| `arccos_q` | arccos q = π/2 − arcsin q | `arcsin_q` 与 `pi`（π 侧权重 1/2） |
+| `psi12` | ψ′(1/2) = π²/2 | `pi_n`（π²，权重 1/2） |
+| `psi14` | ψ′(1/4) = π² + 8C | `pi_n`（π²）+ `catalan`（C，权重 +8） |
+| `psi34` | ψ′(3/4) = π² − 8C | `pi_n`（π²）+ `catalan`（C，权重 −8） |
+| `ln_pi` | ln 严格递增，π 端点界经 ln 单调传递 | `ln_q` 子目标（如 11/10 < ln π < 7/6） |
+
+调用方式：`agent.py --text "..."`，或 `decompose_inequality` 后 `execute_plan`。注意 `psi13` 是**已注册基本型**（可直接求解），不在此列。
+
+### 2.4 复合不等式分解
+
+`decompose_inequality(expression)` 把复合不等式分类为（`Plan.kind`）：
+
+- `basic`：本身是基本型，直接交求解核心；
+- `pair`：两个叶子比较（如 `π > e`），取中间有理数 `c` 拆成两条同向基本型；
+- `ratio`：比值 `A/B ? r`（分母为正）交叉相乘为 `A ? r·B`，再按 pair 拆；
+- `product`：乘积 `A·B ? r`，选正有理界 `p1·p2 = r` 拆成 `A ? p1`、`B ? p2`；
+- `deferred`：超出骨架范围（幂次嵌套、对数/指数套非有理自变量、比值套比值等），返回 `reason`。
+
+`Plan.status` 取值为 `basic` / `decomposed` / `deferred`。计划对象字段（`Plan.to_dict()`）：
+
+```text
+status, kind, raw, sub_goals, assumptions, inference,
+reason, children, transform, promoted, chain
+```
+
+每个 `sub_goals[]` 元素（`SubGoal.to_dict()`）：
+
+```text
+request      # 可直接传给 solve_basic_inequality 的请求 dict
+note         # 说明
+intermediate # true 表示 rational 是待选中间值占位符，需先选定再求解
+weight       # 合并到单条积分时的有理权重（缺省 "1"）
+analytic     # true 表示包络矩解析中间步，不交积分求解
+```
+
+### 2.5 旧远程词表 → 本地规范键
+
+| 旧线上 `type` | 本地处理 |
+| --- | --- |
+| `varpi` | `lemniscate`（ϖ 下界）；ϖ 上界自动改发 `pi_over_varpi` |
+| `gauss`（G=ϖ/π） | 无基本型；自由文本识别为比值叶子，走 pair/ratio 分解 |
+| `sin_q_degree` / `cos_q_degree` | 无结构化键；自由文本 `sin/cos(d°)` 归约为 `sin_pi_q`/`cos_pi_q`，`q=d/180` |
+| `arsinh_q` | 本地已支持（线上旧后端不支持） |
+
+---
+
+## 3. 请求契约（`REQUEST_SCHEMA`）
+
+`server/orchestrator/schema.py::REQUEST_SCHEMA`（`additionalProperties: false`）：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `type` | string（enum = 104 个基本型） | 是 | 见 2.1；链式叶子与复合式不走此字段 |
+| `power` | string | 是 | 系数或第一自变量 `q1`，整数或分数（如 `"1"`、`"8"`、`"3/2"`）；无系数填 `"1"` |
+| `power2` | string | 否 | 第二自变量 `q2`，仅双参数类型 `e_sin_q`/`e_cos_q`/`pow_q` 使用 |
+| `comparison` | string（`">"` / `"<"`） | 是 | 不等号方向 |
+| `rational` | string | 是 | 右端有理数，整数或分数（如 `"3"`、`"25"`、`"19/7"`） |
+
+`power` 与 `rational` 经 `core/rational.py::parse_rational` 精确解析（支持整数与 `a/b` 分数）。
+
+---
+
+## 4. 调用方式
+
+### 4.1 编排层函数工具（LLM 首选）
+
+`server/orchestrator/tools.py` 导出 `TOOL_FUNCTIONS`（可直接挂到 LLM `tools` 字段的 OpenAI 风格 schema）与 `TOOL_REGISTRY`（按名分发）。也可用 `server/orchestrator/agent.py::dispatch_tool(name, arguments)` 统一分发。
+
+| 工具 | 参数 | 返回 |
+| --- | --- | --- |
+| `solve_basic_inequality` | `type, power, comparison, rational, power2=None, target=None` | 单条求解结果 dict（见 5.1）；`target` 为链式子目标内部多基准目标，通常由 `execute_plan` 传入 |
+| `list_supported_types` | 无 | `{"supported": [{"type": str, "description": str}, …]}`（104 项，含中文说明） |
+| `decompose_inequality` | `expression: str` | `Plan.to_dict()`（见 2.4） |
+| `execute_plan` | `goals: list[dict], plan: dict \| None = None` | 见 5.4 |
+
+### 4.2 编排层 CLI（自然语言 / JSON）
+
+```text
+python server/orchestrator/agent.py --text "证明 π > 3"
+python server/orchestrator/agent.py --json '{"type":"e","power":"9","comparison":"<","rational":"25"}'
+```
+
+- 输出 JSON 到 stdout；`success:true` 退出码 0，否则退出码 1。
+- `--text` 处理流程（`handle_text`）：先 `parse_text` 解析基本型并直接求解；失败则 `decompose`：
+  - `status=basic`：求解唯一子目标；
+  - `status=decomposed`：返回 `stage:"decomposition"` 与计划，交 `execute_plan`；
+  - `status=deferred` 且有已提升 `sub_goals`：返回分解阶段计划与提示；无 `sub_goals`：返回 `success:false, error:"needs_decomposition"`。
+- `--json` 走 `handle_request`，校验必填字段与有理数后调用 `solve_basic_inequality`，**支持 `power2`**。
+
+### 4.3 求解器 CLI（单条基本型）
+
+```text
+python server/cli.py --type pi --power 1 --comparison ">" --rational 3
+python server/cli.py --type e --power 9 --comparison "<" --rational 25 --max-order 6
+```
+
+| 参数 | 必填 | 默认 | 说明 |
+| --- | --- | --- | --- |
+| `--type` | 是 | — | 104 个基本型之一 |
+| `--power` | 是 | — | 系数或自变量 `q` |
+| `--comparison` | 是 | — | `>` 或 `<` |
+| `--rational` | 是 | — | 右端有理数 |
+| `--max-order` | 否 | `6` | 幂次搜索上限 `m,n` |
+
+> `cli.py` **没有 `--power2`**；双参数类型请用 4.1 工具或 4.2 的 `--json`。
+> 成功打印结果 JSON 并退出 0；`SolverError` 打印 `{"success":false,"error":...,"message":...}` 并退出 1。
+
+---
+
+## 5. 响应结构
+
+### 5.1 单条基本型成功响应
+
+`solve_request` 成功时返回（`core/solver.py::_render`）：
 
 ```json
 {
   "success": true,
   "type": "pi",
+  "comparison": ">",
   "parameters": {
     "m": 1,
-    "n": 2,
-    "a_val": "1/3",
-    "b_val": "2/5",
-    "c_val": "0",
-    "au_val": "5",
-    "bu_val": "6",
-    "cu_val": "0",
-    "u_val": "15"
-  }
+    "n": 0,
+    "s": 1,
+    "a_val": "2",
+    "b_val": "-4",
+    "c_val": "2"
+  },
+  "equation": "\\pi - 3 = \\int_{0}^{1} 2\\frac{x(1-x)^{0}(1 - 2x + x^{2})}{1+x^{2}} \\, dx > 0"
 }
 ```
 
-The numeric values above are only shape examples, not real proof data.
+- `equation` 是可直接用 `$$ … $$` 包裹展示的 LaTeX 字符串（**无需**再调用第二个渲染接口）。
+- `parameters` 含搜索维度 `m`、`n`、分母幂次 `s` 与待定系数 `a_val…p_val`（按类型 `n_vars` 数量出现）。
 
-## Step 2: Render LaTeX
+### 5.2 自动反向（`reversed`）
 
-Endpoint:
-
-```text
-GET /get_integral_image
-```
-
-Query parameters:
-
-Use every field returned under `parameters` from `/calculate`, plus:
-
-| Field | Meaning |
-| --- | --- |
-| `type` | same proof type |
-| `coef` | same value as `power` |
-| `comparison` | same comparison |
-| `rational` | same right rational |
-
-Successful response:
+原方向在幂次上限内找不到恒非负多项式时，核心自动翻转 `comparison` 重试一次；翻转成功的响应额外带 `reversed:true` 与 `note`，且 `comparison` 为翻转后的方向：
 
 ```json
 {
-  "equation": "...LaTeX integral proof..."
+  "success": true,
+  "type": "pi",
+  "comparison": ">",
+  "parameters": { "m": 1, "n": 0, "s": 1, "a_val": "2", "b_val": "-4", "c_val": "2" },
+  "equation": "\\pi - 3 = \\int_{0}^{1} 2\\frac{x(1-x)^{0}(1 - 2x + x^{2})}{1+x^{2}} \\, dx > 0",
+  "reversed": true,
+  "note": "你输入的不等号方向可能反了。原式暂未找到证明，但反向不等式可以生成积分证明。"
 }
 ```
 
-Display the returned `equation` as a Markdown math block:
+### 5.3 失败响应与错误码
 
-```text
-$$
-...LaTeX integral proof...
-$$
+失败统一为：
+
+```json
+{ "success": false, "error": "<code>", "message": "<中文说明>" }
 ```
 
-Do not place the formula inside a Markdown code block.
+| `error` | 触发位置 / 含义 |
+| --- | --- |
+| `unsupported_type` | `type` 不在 104 注册表（含把链式叶子当结构化 `type` 传入） |
+| `bad_argument` | 缺必填字段、`power`/`rational` 不可解析、`comparison` 非法 |
+| `no_nonnegative_polynomial` | 幂次上限内未找到恒非负多项式；原方向会先自动翻转重试，翻转仍失败才抛出 |
+| `solver_timeout` | 符号积分 / 幂次搜索超时，或符号积分失败 |
+| `needs_decomposition` | 复合形式超出自动分解骨架，需人工选中间有理界或扩展求解器 |
+| `unknown_tool` | `dispatch_tool` 收到未注册工具名 |
 
-## Error Handling
+### 5.4 `execute_plan` 响应
 
-Use `http://zhuyidao.net` as the service base URL.
-
-Before calling the service, check whether the requested inequality belongs to one of the 29 supported proof types above. If it does not, do not call the service. Reply:
-
-```text
-这个不等式目前不在注意力计算器支持的 29 种类型之列。
-目前支持的类型有：pi, e, pi_n, e_q, ln_q, ln_q_square, sin_q, cos_q, tan_q, cot_q, sin_q_degree, cos_q_degree, sin_pi_q, cos_pi_q, arctan_q, arccot_q, sinh_q, cosh_q, tanh_q, coth_q, artanh_q, arcoth_q, arsinh_q, gamma, golden, catalan, zeta3, e_pi, varpi, gauss。
+```json
+{
+  "success": true,
+  "combined": false,
+  "merged": null,
+  "merge_skipped_reason": null,
+  "note": "逐条求解子目标；含占位符、未解出子目标或仅一条基本型时不合并证明。",
+  "results": [
+    { "request": { "...": "..." }, "solved": true, "result": { "...": "单条求解结果" } }
+  ]
+}
 ```
 
-If the service returns an error JSON, show the error message. If the service cannot be reached, say:
+- `results[]`：逐条子目标，`solved` 标记成败；`intermediate=true` 的占位符目标 `solved:false` 并跳过；`analytic=true` 的包络矩中间步标记 `analytic:true`。
+- `merged`：全部子目标成功且可合并时为合并证明结果（`merge_plan` 同核积分体 / `merge_chain` 恒等式链），否则为 `null`；`combined` 表示是否已合并。
+- `merge_skipped_reason`：如异核根式核混合求和跳过单条积分合并的原因；此时 pair/ratio 按共享中间有理界传递，仍可逐条展示。
 
-```text
-远程注意力计算器服务暂时不可用，请稍后再试。
-```
+---
 
-Do not attempt local proof generation.
+## 6. 错误处理与反向重试（本地行为）
 
-If `/calculate` fails and the server error is:
+- 反向重试**内置于** `solve_request`：仅当原方向抛出 `no_nonnegative_polynomial` 时翻转一次重试；`unsupported_type`、`bad_argument`、`solver_timeout` 等不触发翻转。
+- 因此技能侧**不需要**像旧远程 `/calculate` 那样在收到「不等号方向反了」HTTP 错误后自行二次请求；以响应中的 `reversed` / `note` 为准即可。
+- 复合计划中单子目标失败不会中断整条计划：`execute_plan` 记录该子目标 `solved:false` 并继续，最后在 `note`/`results` 中体现。
 
-```text
-要证明的式子不等号方向反了
-```
+---
 
-the skill may call `/calculate` once more with the comparison reversed. The direction judgment comes from the hosted server application; the skill must not compute the truth value locally. If the reversed request succeeds, reply:
+## 附录 A：与线上 `zhuyidao.net` 瘦客户端的关系
 
-```text
-你输入的不等号方向可能反了。原式暂未找到证明，但反向不等式可以由注意力计算器生成积分证明。
-```
+根目录旧版 `SKILL.md` / `references/API.md` / `scripts/remote_client.py` 曾是线上服务的薄客户端。2026-12-12 实测：
 
-Then show the reversed inequality and its returned proof. This retry still uses only the hosted service and must not infer or rebuild the proof locally.
+- `http://zhuyidao.net/` 返回 `308` 跳转到 `https://zhuyidao.net/`（Caddy 反代 + waitress，响应头 `X-Zhuyidao-Version` 为部署版本哈希，64 位十六进制）。
+- 旧接口为两步：`POST /calculate`（表单 `type,power,comparison,rational`）返回 `{success,type,parameters,equations}`，再 `GET /get_integral_image?<parameters>&type&coef&comparison&rational` 返回 `{equation}`。
+- 线上首页标题为「共 29 种类型」，激活的 `data-value` 恰为以下 29 个（旧远程词表，含 `varpi`/`gauss`/角度制）：
 
-The skill should display the LaTeX string returned by `/get_integral_image` directly as a Markdown math block wrapped with `$$`. It should not invoke visualization-guide, browser, screenshot, rendering, or image-generation workflows.
+  ```text
+  pi, e, pi_n, e_q, ln_q, ln_q_square,
+  sin_q, cos_q, tan_q, cot_q,
+  sin_q_degree, cos_q_degree,
+  sin_pi_q, cos_pi_q,
+  arctan_q, arccot_q,
+  sinh_q, cosh_q, tanh_q, coth_q,
+  artanh_q, arcoth_q,
+  gamma, golden, catalan, zeta3, e_pi, varpi, gauss
+  ```
+
+- 后端类型校验实测：`arsinh_q`、`arcosh_q`、`zeta5`、`lemniscate`、`pi_over_varpi` 均返回 `400 {"error":"无效的证明类型"}`；`varpi`、`gauss`、`sin_q_degree` 能通过类型校验（测试参数命中「不等号方向反了」业务错误，而非类型错误）。
+- 结论：**线上旧后端 ≠ 本地 `server/` 104 类核心**。本文件描述的是本地契约；`scripts/remote_client.py` 仍可用于旧远程 29 类，但不适用于本契约。若要把 104 类通过 HTTP 暴露，需要在 `server/` 之外另写 HTTP 适配层并部署（当前仓库无任何 Flask/FastAPI/`http.server` 服务）。
+- 根目录 `README.md` 仍按旧远程服务描述为「29 种类型」，本次按要求只同步 `SKILL.md` 与本文件，未改动它。
+
+---
+
+## 附录 B：测试与进一步阅读
+
+- 测试：`server/tests/` 下共 **44 个** `test_*.py`（另有辅助模块 `_integral.py`，不计入）。设置 `PYTHONPATH=server` 后运行，例如：
+
+  ```powershell
+  $env:PYTHONPATH='server'
+  python server/tests/test_basic.py
+  python server/tests/test_decompose.py
+  ```
+
+  运行时需使用装有 `sympy`（1.14）与 `mpmath`（1.3）的 Python 3.13 解释器；若系统默认 `python` 缺少 `sympy`，请改用项目已验证的解释器。
+- 架构、类型表、错误码与施工现状：`server/README.md`；类型逐条说明：`server/orchestrator/schema.py::TYPE_DESCRIPTIONS`；注册表：`server/specs/registry.py`。

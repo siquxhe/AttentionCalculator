@@ -1,79 +1,160 @@
 ---
 name: attention-calculator
-description: Use the remote 注意力计算器 service to generate integral proofs for inequalities between supported constants/functions and rational numbers. The skill is a thin client only: it must call the server API and must never contain or reconstruct coefficient tables, proof-search tables, or solver logic.
+description: 本地「注意力计算器」求解核心（仓库 server/ 目录）的技能入口。当用户要求证明常数、函数与有理数之间的积分不等式——包括 π、e、π^q、e^q、ln q、sin/cos/tan 及其双曲与反函数、奇次 ζ(s)、Catalan 常数、欧拉常数 γ、黄金分割 φ、双纽线周率 ϖ、高斯常数 G 等——时，调用本地 server/ 的 CLI 或编排层函数工具，生成恒非负定积分证明（LaTeX）。技能只负责参数收集、调用与结果呈现，不手算积分、不编造系数或证明。
 metadata:
-  display-name: 注意力计算器
-  short-description: 远程生成 29 类不等式的积分证明
+  display-name: 注意力计算器（本地核心）
+  short-description: 本地求解核心：104 类积分不等式证明
 ---
 
-# 注意力计算器
+# 注意力计算器（本地求解核心）
 
-Use this skill when the user asks to prove an inequality supported by the 注意力计算器, such as comparisons involving `pi`, `e`, `pi^q`, `e^q`, `ln q`, trigonometric/hyperbolic functions, Euler's constant, Catalan's constant, Apéry's constant, the golden ratio, the lemniscate constant, or Gauss's constant.
+本技能驱动仓库内的本地确定性求解核心 `server/`：输入一条「常数/函数 vs 有理数」的不等式，核心输出一个恒非负定积分的 LaTeX 证明。当前注册表共 **104 个基本型**，另有 **5 个链式叶子**与**复合不等式分解**能力。
 
-## Privacy And IP Boundary
+> 本文件与 `references/API.md` 描述的是仓库内**本地 `server/` 核心**的契约（104 类）。线上 `zhuyidao.net` 仍是上游旧版瘦客户端服务（实测仅 29 类、后端拒绝 `arsinh_q` 等新增键），二者不是同一后端；差异见 `references/API.md` 附录 A。
 
-This skill is intentionally a thin client.
+## 运行环境与调用入口
 
-- Do not include, reveal, infer, summarize, or recreate server-side solver internals.
-- Do not include coefficient tables, search-order tables, solver functions, or any code copied from the server application.
-- Do not calculate proofs locally.
-- Always call the hosted service API and return only the API result.
-- If the API is unavailable, report that the remote calculator service is unavailable. Do not attempt to rebuild the algorithm.
+- Python 3.13，依赖 `sympy`（另用 `mpmath`）；在**仓库根目录**运行。
+- 推荐设置 `PYTHONPATH=server`（PowerShell：`$env:PYTHONPATH='server'`；bash：`export PYTHONPATH=server`）。直接运行 `python server/cli.py` 时脚本目录会自动加入 `sys.path`，但用 `python -m` 或在外部导入 `orchestrator` 包时必须设置。
 
-## Hosted Service
+三种入口（按优先级）：
 
-Service base URL:
+1. **编排层函数工具（LLM 首选）**：`orchestrator.tools`（或 `orchestrator.agent.dispatch_tool`）暴露 4 个工具：
+   - `solve_basic_inequality(type, power, comparison, rational, power2=None, target=None)`
+   - `list_supported_types()`
+   - `decompose_inequality(expression)`
+   - `execute_plan(goals, plan=None)`
+2. **编排层 CLI（自然语言 / 结构化 JSON）**：
+
+   ```text
+   python server/orchestrator/agent.py --text "证明 π > 3"
+   python server/orchestrator/agent.py --json '{"type":"e","power":"9","comparison":"<","rational":"25"}'
+   ```
+
+3. **单条基本型 CLI**：
+
+   ```text
+   python server/cli.py --type pi --power 1 --comparison ">" --rational 3
+   ```
+
+   注意：`cli.py` 目前**没有 `--power2` 参数**；双参数类型（`e_sin_q` / `e_cos_q` / `pow_q`）请用入口 1 或入口 2 的 JSON（带 `power2` 字段）。
+
+完整字段、响应结构与错误码见 `references/API.md`。
+
+## 支持的类型
+
+### 104 个基本型（结构化 `type` 枚举）
+
+以下枚举与 `server/orchestrator/schema.py::SUPPORTED_TYPES`、`server/specs/registry.py::REGISTRY` 完全一致（机器核对：两者均为 104 项、集合相等、无重复）。结构化请求的 `type` 必须取自此表：
 
 ```text
-http://zhuyidao.net
+pi, e, e_q, e_pi, e_sin_q, e_cos_q,
+ln_q, ln_q_square, ln_q_cube, ln_q_fourth, ln_q_fifth, ln_q_sixth,
+ln_q_seventh, ln_q_eighth, ln_q_ninth, ln_q_tenth, ln_q_eleventh,
+ln_q_twelfth, ln_q_thirteenth, ln_q_fourteenth, ln_q_fifteenth,
+sin_q, cos_q, cos_pi_q, sin_pi_q, sinh_q, cosh_q,
+tan_q, cot_q, tanh_q, coth_q,
+arctan_q, arccot_q, artanh_q, arcoth_q, arsinh_q, arcosh_q, arcsin_q,
+zeta3, zeta5, zeta7, zeta9, zeta11, zeta13, zeta15, zeta17, zeta19,
+zeta21, zeta23, zeta25, zeta27, zeta29, zeta31, zeta33, zeta35, zeta37,
+zeta39, zeta41, zeta43, zeta45, zeta47, zeta49, zeta51, zeta53, zeta55,
+zeta57, zeta59, zeta61, zeta63, zeta65, zeta67, zeta69, zeta71, zeta73,
+zeta75, zeta77, zeta79, zeta81, zeta83, zeta85, zeta87, zeta89, zeta91,
+zeta93, zeta95, zeta97, zeta99, zeta101, zeta103, zeta105, zeta107,
+zeta109, zeta111, zeta113, zeta115, zeta117,
+catalan, pi_n, psi13, pow_q, gamma, golden, lemniscate, pi_over_varpi
 ```
 
-Use `zhuyidao.net` only.
+按家族计数（合计 104，互不重叠）：
+
+| 家族 | 数量 | 覆盖 |
+| --- | --- | --- |
+| π/e 基础与幂 | 3 | `pi`、`e`、`pi_n`（π^N） |
+| 指数族 | 4 | `e_q`、`e_pi`、`e_sin_q`、`e_cos_q`（后两者双参数） |
+| 对数族 | 15 | `ln_q` 与 `(ln q)^2 … (ln q)^15`（`ln_q_square`…`ln_q_fifteenth`） |
+| 三角 / 双曲 / 反三角 | 17 | `sin/cos/tan/cot`、`sinh/cosh/tanh/coth`、`arctan/arccot/artanh/arcoth/arsinh/arcosh/arcsin`、`sin_pi_q/cos_pi_q` |
+| 奇次 ζ 族 | 58 | `zeta3, zeta5, …, zeta117`（ζ(3)、ζ(5)、…、ζ(117)，奇次工厂可续挂） |
+| 特殊常数与有理幂 | 7 | `catalan`、`gamma`、`golden`、`psi13`、`lemniscate`、`pi_over_varpi`、`pow_q`（双参数） |
+
+各类型的中文含义、`power`/`power2` 角色与取值域见 `references/API.md` 第 2 节。
+
+### 5 个链式叶子（不是结构化 `type`）
+
+`arccos_q`、`psi12`、`psi14`、`psi34`、`ln_pi` 不进注册表，而是经恒等式 / 单调链拆成上述基本型子目标后合并出证：
+
+- `arccos_q`：`arccos q = π/2 − arcsin q`，拆成 `arcsin_q` 与 `pi` 加权子目标；
+- `psi12`：`ψ′(1/2) = π²/2`，归约为 `pi_n`（π²）子目标；
+- `psi14` / `psi34`：`ψ′(1/4) = π² + 8C`、`ψ′(3/4) = π² − 8C`，拆成 `pi_n` 与 `catalan` 加权子目标；
+- `ln_pi`：`ln π` 单调链，把 π 的端点界经 `ln` 单调性传给 `ln_q`。
+
+它们只能通过自然语言（`agent.py --text`）或 `decompose_inequality` / `execute_plan` 调用；直接作为结构化 `type` 传给 `solve_basic_inequality` 会返回 `unsupported_type`。
+
+### 复合不等式
+
+`pair`（两个叶子比较，如 `π > e`）、`ratio`（比值，如 `e/π < 79/91`）、`product`（乘积，如 `π·e > 22`）、差式等：先 `decompose_inequality` 得到 `sub_goals`，再 `execute_plan` 逐条求解并合并；也可直接用 `agent.py --text` 一步完成。超出骨架范围时返回 `needs_decomposition` 与原因。
+
+### 旧远程词表 → 本地规范键
+
+根目录旧版文档曾面向线上 `zhuyidao.net` 的 29 类词表；迁移到本地 104 类契约时按下列映射处理，不要把旧键直接当作本地 `type`：
+
+| 旧远程写法 | 本地规范处理 |
+| --- | --- |
+| `varpi`（双纽线周率 ϖ） | 基本型 `lemniscate`（ϖ 下界型）；ϖ 上界 `ϖ < r` 由分解层自动改发 `pi_over_varpi`（π/ϖ 双基准核） |
+| `gauss`（高斯常数 G = ϖ/π） | 无独立基本型；自由文本 `G`/`gauss`/`高斯常数` 识别为比值叶子，经 pair/ratio 拆成 ϖ 与 π 子目标 |
+| `sin_q_degree` / `cos_q_degree` | 本地无此结构化键；自由文本 `sin 30°`/`cos 40°` 由角度制叶子归约为 `sin_pi_q`/`cos_pi_q`，`q = d/180`（如 30°→`sin_pi_q` q=`1/6`，40°→`cos_pi_q` q=`2/9`） |
+| `arsinh_q` | 本地已支持（注册表内）；但线上旧后端不支持，勿对远程调用 |
+| （无） | 本地新增：`arcosh_q`、`arcsin_q`、`e_sin_q`、`e_cos_q`、`ln_q_cube`…`ln_q_fifteenth`、`zeta5`…`zeta117`、`psi13`、`pow_q`、`pi_over_varpi` 等 |
 
 ## Workflow
 
-1. First identify whether the requested inequality belongs to one of the 29 supported proof types listed below. If it does not, do not call the server. Reply in Chinese:
+1. **判断类型**：先识别不等式属于 104 个基本型、5 个链式叶子，还是复合不等式。若都不属于，**不要调用求解器**，用中文回复：
 
    ```text
-   这个不等式目前不在注意力计算器支持的 29 种类型之列。
-   目前支持的类型有：pi, e, pi_n, e_q, ln_q, ln_q_square, sin_q, cos_q, tan_q, cot_q, sin_q_degree, cos_q_degree, sin_pi_q, cos_pi_q, arctan_q, arccot_q, sinh_q, cosh_q, tanh_q, coth_q, artanh_q, arcoth_q, arsinh_q, gamma, golden, catalan, zeta3, e_pi, varpi, gauss。
+   这个不等式目前不在注意力计算器本地核心支持的 104 个基本型（另有 5 个链式叶子与复合不等式分解）之列。
+   基本类型有：pi, e, e_q, e_pi, e_sin_q, e_cos_q, ln_q, ln_q_square, ln_q_cube, ln_q_fourth, ln_q_fifth, ln_q_sixth, ln_q_seventh, ln_q_eighth, ln_q_ninth, ln_q_tenth, ln_q_eleventh, ln_q_twelfth, ln_q_thirteenth, ln_q_fourteenth, ln_q_fifteenth, sin_q, cos_q, cos_pi_q, sin_pi_q, sinh_q, cosh_q, tan_q, cot_q, tanh_q, coth_q, arctan_q, arccot_q, artanh_q, arcoth_q, arsinh_q, arcosh_q, arcsin_q, zeta3, zeta5, zeta7, zeta9, zeta11, zeta13, zeta15, zeta17, zeta19, zeta21, zeta23, zeta25, zeta27, zeta29, zeta31, zeta33, zeta35, zeta37, zeta39, zeta41, zeta43, zeta45, zeta47, zeta49, zeta51, zeta53, zeta55, zeta57, zeta59, zeta61, zeta63, zeta65, zeta67, zeta69, zeta71, zeta73, zeta75, zeta77, zeta79, zeta81, zeta83, zeta85, zeta87, zeta89, zeta91, zeta93, zeta95, zeta97, zeta99, zeta101, zeta103, zeta105, zeta107, zeta109, zeta111, zeta113, zeta115, zeta117, catalan, pi_n, psi13, pow_q, gamma, golden, lemniscate, pi_over_varpi。
+   链式叶子：arccos_q, psi12, psi14, psi34, ln_pi。
    ```
 
-2. Ask the user for:
-   - proof type, such as `pi`, `e`, `pi_n`, `e_q`, `ln_q`, `sin_q`, `gamma`, etc.
-   - left coefficient or argument, as an integer or fraction.
-   - comparison direction, either `>` or `<`.
-   - right rational number, as an integer or fraction.
-3. Submit the values to the remote `/calculate` endpoint.
-4. If `/calculate` fails because the server returns `要证明的式子不等号方向反了`, try the same request once more with the comparison direction reversed (`>` becomes `<`, `<` becomes `>`). The direction check must come from the hosted server API, not from local calculation in the skill.
-5. If the reversed comparison succeeds, tell the user in Chinese:
+2. **收集参数**：
+   - `type`：基本型键（取自上表）；
+   - `power`：`pi`/`e`/常数型为有理系数（无系数填 `1`），其余多为自变量 `q`（整数或分数）；`pi_n` 为幂次 `N`；
+   - `power2`：仅双参数类型需要（`e_sin_q`/`e_cos_q` 的第二自变量 `q2`，`pow_q` 的指数 `q2`）；
+   - `comparison`：`>` 或 `<`；
+   - `rational`：右端有理数（整数或分数，如 `3`、`22/7`、`19/7`）。
+3. **调用本地核心**：单条基本型用 `solve_basic_inequality` / `agent.py --json` / `cli.py`；链式叶子或复合不等式先 `decompose_inequality`，再 `execute_plan`（或直接 `agent.py --text`）。
+4. **方向反了的处理**：本地核心在原方向找不到恒非负多项式时会**自动翻转不等号重试一次**，成功响应带 `"reversed": true` 与 `note`。若返回 `reversed`，用中文提示用户并展示反向不等式及其证明：
 
    ```text
-   你输入的不等号方向可能反了。原式暂未找到证明，但反向不等式可以由注意力计算器生成积分证明。
+   你输入的不等号方向可能反了。原式暂未找到证明，但反向不等式可以生成积分证明。
    ```
 
-   Then present the reversed inequality and its returned proof.
-6. If the original request fails for any other reason, or if the reversed request also fails, show the service error briefly and ask the user to check the type, integer/fraction format, and comparison direction.
-7. If `/calculate` succeeds, call `/get_integral_image` with the returned parameters.
-8. Present the returned LaTeX equation directly to the user as a Markdown math block, using `$$` delimiters. Do not put the formula in a code block. Do not request, read, or generate any visualization guide.
-9. Briefly explain that the non-negativity of the displayed integral proves the inequality.
+   不要在技能侧自行做数值判断或重算；方向判定与重试都由本地核心完成。
+5. **展示证明**：成功后把返回的 `equation`（LaTeX 字符串）直接作为 Markdown 数学块展示，使用 `$$` 分隔符，**不要放进代码块**；并用一句话说明该积分恒非负，因此证明了不等式。
+6. **失败处理**：若返回 `success:false`，简要展示 `error` 与 `message`（如 `unsupported_type`、`bad_argument`、`no_nonnegative_polynomial`、`solver_timeout`、`needs_decomposition`），请用户核对类型、整数/分数格式与不等号方向；`needs_decomposition` 时引导走分解规划或人工选定中间有理界。
+7. **复合计划结果**：`execute_plan` 返回 `results`（逐条子目标）与可选的 `merged`（合并证明）。有 `merged` 时展示合并后的 `equation`；否则逐条展示子目标证明，并说明 pair/ratio 按共享中间有理界传递、不做单条积分合并。
+8. **不要**调用浏览器、截图、渲染或图片生成工作流；只输出本地核心返回的 LaTeX。
 
-Read `references/API.md` when exact endpoint parameters are needed.
+详细字段、响应示例与错误码见 `references/API.md`。
+
+## 边界与正确性
+
+- 符号积分、系数求解、非负判定、链式/多目标合并都在本地 `server/` 内确定性完成；技能是编排与呈现层，**不得手算积分、编造系数表或虚构证明**，也不要在技能里重新实现求解器逻辑。
+- 必须调用上述本地入口并原样返回其 `equation`。若本地环境不可用（缺少 `sympy`、解释器路径不对、`server/` 缺失），明确报告「本地注意力计算器核心不可用」，不要伪造证明，也不要回退到线上 `zhuyidao.net` 旧 29 类契约去冒充 104 类能力。
+- 不调用、不重建远程服务的 `/calculate`、`/get_integral_image` 接口；那是旧版瘦客户端（见附录 A）。
 
 ## Response Style
 
-Return:
+返回：
 
-- the normalized inequality requested by the user;
-- the generated integral proof as a Markdown math block, for example:
+- 用户请求的规范化不等式；
+- 本地核心生成的积分证明，作为 Markdown 数学块，例如：
 
   ```text
   $$
-  e-\frac{19}{7}=\int_0^1 \cdots dx>0
+  \pi - 3 = \int_{0}^{1} 2\frac{x(1-x)^{0}(1 - 2x + x^{2})}{1+x^{2}} \, dx > 0
   $$
   ```
 
-- a short note that the computation was performed by the remote 注意力计算器 service.
+- 一句简短说明：证明由本地注意力计算器核心（`server/`）生成。
 
-Never state or imply that the skill contains the underlying coefficient tables.
-Do not call browser, screenshot, rendering, visual-guide, or image-generation workflows. The expected output is the LaTeX formula returned by `/get_integral_image`, wrapped with `$$` so the chat UI can render it as math when supported.
+永远不要声称技能自身内置了系数表或求解算法。
