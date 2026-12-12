@@ -808,6 +808,29 @@ def _match_cin(s: str) -> Leaf | None:
     return None
 
 
+def _match_ci(s: str) -> Leaf | None:
+    """Ci(q) 余弦积分（第二定义）：Ci/ci 带自变量 q，归约到链式叶子 ``ci_q``。
+
+    Ci(q)=γ+ln q−Cin(q)（文章 1128 行），由 ``decompose._ci_plan`` 走
+    “γ 包络 + ln q + Cin”加法链，不注册独立 spec、不占类型计数（同 arccos_q/
+    ln_pi 链叶子）。必须在 ``_match_cin`` 之后注册：Cin 先被截获；这里用
+    负向前瞻 ``(?!n)`` 确保 ``ci`` 不是 ``cin`` 的前缀。中文“余弦积分”已被
+    Cin 占用，Ci 只认拉丁 Ci/ci，避免歧义。
+    """
+    m = re.fullmatch(
+        rf"(?:({_RATIONAL_RE})\s*)?"
+        rf"(?:ci)(?!n)\s*\(?\s*"
+        rf"({_RATIONAL_RE})\s*\)?",
+        s, flags=re.IGNORECASE,
+    )
+    if m:
+        coef, q = m.group(1) or "1", m.group(2)
+        latex = f"Ci({q})" if coef == "1" else f"{coef}·Ci({q})"
+        return Leaf(kind="func", type_name="ci_q", coefficient=coef, arg=q,
+                    latex=latex)
+    return None
+
+
 def _match_gauss(s: str) -> Leaf | None:
     """高斯常数 G=ϖ/π=0.8346…：G / gauss / 高斯常数 写法。
 
@@ -880,6 +903,7 @@ def _match_leaf(s: str) -> Leaf | None:
             or _match_li2(stripped)
             or _match_si(stripped)
             or _match_cin(stripped)
+            or _match_ci(stripped)
             or _match_func(stripped)
             or _match_gamma(stripped) or _match_golden(stripped)
             or _match_varpi(stripped) or _match_gauss(stripped)

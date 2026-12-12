@@ -1219,6 +1219,191 @@ def _ln_pi_plan(leaf: Leaf, op: str, r_str: str, raw: str,
                 sub_goals=[g_pi, g_ln], inference=inference, chain=chain)
 
 
+def _ci_numeric(q: str, registry: dict | None):
+    """Ci 链选界用数值 ``(γ, ln q, Cin(q))``。
+
+    Cin 是自定义 ``CIN`` 原子、无符号数值求值，故用 mpmath 数值积分；仅用于
+    挑有理界，不进入证明判定（证明仍由 cin_q/cin_q_upper 求解核心出证）。
+    """
+    try:
+        import mpmath as mp
+        qq = float(parse_rational(q))
+        g = float(sp.N(registry["gamma"].constant(sp.Rational(1))))
+        lq = float(sp.N(registry["ln_q"].constant(sp.Rational(q))))
+        cin = float(mp.quad(
+            lambda x: (1 - mp.cos(mp.mpf(qq) * x)) / x, [0, 1]))
+        return g, lq, cin
+    except Exception:
+        return None
+
+
+def _ci_plan(leaf: Leaf, op: str, r_str: str, raw: str,
+             registry: dict | None) -> Plan:
+    """Ci(q)=γ+ln q−Cin(q) 三原子加法链（文章 1128 行）。
+
+    γ 有理界不走未覆盖的 gamma 直接求解器（其 solver 路径对紧界抛 TypeError/
+    无证书），而复用 ``_gamma_plan`` 的包络矩：下界包络
+    ``γ+ln(k+1)−R_k≥0 ⟹ γ>R_k−ln(k+1)``，再以 ln_q 上界 ``ln(k+1)<B``
+    得 ``γ>R_k−B``；上界对称（``R̄_k−ln(k+1)−γ≥0``，``ln(k+1)>B``）。
+
+    - 证 Ci(q)>r：γ 下界 g、ln q 下界 L、Cin 上界 C（cin_q_upper），合并 g+L−C；
+    - 证 Ci(q)<r：γ 上界 g、ln q 上界 L、Cin 下界 C（cin_q），合并 g+L−C。
+
+    选界：先按相对窗口取 L、C 的有理界，令 ``g=r−L+C`` 使合并界恰为 r，再按
+    包络阶 k 搜索可由 ln(k+1) 界实现的 γ 界；数值不可行则 deferred。
+    """
+    q = leaf.arg
+    r = parse_rational(r_str)
+    nums = _ci_numeric(q, registry) if registry is not None else None
+    if nums is None:
+        return _deferred(raw, "Ci 链选界数值估计失败（γ/ln q/Cin）。")
+    g0, l0, c0 = nums
+    ci0 = g0 + l0 - c0
+    if op == ">" and not (float(r) < ci0):
+        return _deferred(raw, f"有理界 {r_str} 不落在 Ci(q) 下界一侧（Ci(q)≈{ci0:.6f}）。")
+    if op == "<" and not (float(r) > ci0):
+        return _deferred(raw, f"有理界 {r_str} 不落在 Ci(q) 上界一侧（Ci(q)≈{ci0:.6f}）。")
+
+    q_is_one = parse_rational(q) == 1
+    if op == ">":
+        ks, envelope, cin_type = [3, 2, 1], "lower", "cin_q_upper"
+        # 下界：ln q 下界与 Cin 上界取贴近真值的窗口（ln_q/cin 上界求解快）
+        windows = [(0.005, 0.015), (0.01, 0.03), (0.02, 0.05)]
+    else:
+        ks, envelope, cin_type = [3, 1], "upper", "cin_q"
+        # 上界：Cin 下界对余量敏感（贴真值的紧下界搜索慢/超时），强制至少 e_c
+        # 相对余量，故 Cin 取 c0*(1-2e_c)~c0*(1-e_c) 的安全侧区间。
+        windows = [(0.01, 0.02), (0.02, 0.04), (0.04, 0.08), (0.08, 0.14)]
+
+    chosen = None
+    for e_l, e_c in windows:
+        if q_is_one:
+            Lb = sp.Integer(0)  # ln 1 = 0 恒等，不发 ln q 子目标
+        elif op == ">":
+            Lb = middle_rational(l0 * (1 - e_l), l0)
+        else:
+            Lb = middle_rational(l0, l0 * (1 + e_l))
+        if op == ">":
+            Cb = middle_rational(c0, c0 * (1 + e_c))
+        else:
+            Cb = middle_rational(c0 * (1 - 2 * e_c), c0 * (1 - e_c))
+        if Lb is None or Cb is None:
+            continue
+        # 令 g + Lb − Cb = r，反推所需 γ 界 g
+        g = r - Lb + Cb
+        if op == ">" and not (float(g) < g0 - 1e-9):
+            continue
+        if op == "<" and not (float(g) > g0 + 1e-9):
+            continue
+        for k in ks:
+            R = _gamma_R(k, envelope)
+            B = R - g  # 包络残差 ln(k+1) 的有理界
+            ln_k1 = float(sp.log(k + 1))
+            if op == ">":
+                # 需 ln(k+1) < B（上界），B 严格在 ln(k+1) 上方
+                if float(B) <= ln_k1 + 1e-9:
+                    continue
+            else:
+                # 需 ln(k+1) > B（下界），B 严格在 ln(k+1) 下方
+                if float(B) >= ln_k1 - 1e-9:
+                    continue
+            chosen = (k, R, B, Lb, Cb, g)
+            break
+        if chosen is not None:
+            break
+
+    if chosen is None:
+        return _deferred(raw, "Ci 链选不出可由 γ 包络 + ln q + Cin 同时实现的有理界。")
+
+    k, R, B, Lb, Cb, g = chosen
+    qk = str(k + 1)
+    qstr = str(q)
+    if q_is_one:
+        ln_clause = f"ln {qstr}=0"
+        ln_infer = "ln q=0（恒等），"
+    elif op == ">":
+        ln_clause = f"ln {qstr}>{Lb}"
+        ln_infer = f"再取 ln q 下界 {Lb} 与 "
+    else:
+        ln_clause = f"ln {qstr}<{Lb}"
+        ln_infer = f"再取 ln q 上界 {Lb} 与 "
+
+    if op == ">":
+        g_env = SubGoal(
+            request={"type": "gamma", "power": "1", "comparison": ">",
+                     "rational": "0"},
+            note=f"下界包络矩 γ+ln{k + 1}−{sp.latex(R)}≥0（包络非负，解析成立）",
+            analytic=True)
+        g_ln_k = SubGoal(
+            request={"type": "ln_q", "power": qk, "comparison": "<",
+                     "rational": str(B)},
+            weight="1",
+            note=f"ln{k + 1} 上界 {B}，使 γ>{sp.latex(R)}−ln{k + 1}>{sp.latex(g)}")
+        g_ln_q = None if q_is_one else SubGoal(
+            request={"type": "ln_q", "power": qstr, "comparison": ">",
+                     "rational": str(Lb)},
+            weight="1", note=f"ln {qstr} 下界 {Lb}")
+        g_cin = SubGoal(
+            request={"type": cin_type, "power": qstr, "comparison": "<",
+                     "rational": str(Cb)},
+            weight="-1", note=f"Cin({qstr}) 上界 {Cb}（Ci 中为负项，需上界）")
+        relation = (f"γ>{sp.latex(g)}，{ln_clause}，Cin({qstr})<{Cb} "
+                    f"⟹ Ci({qstr})>{sp.latex(g + Lb - Cb)}={r}")
+        inference = ("由 Ci(q)=γ+ln q−Cin(q)：γ 经第 k 阶下界包络矩与 ln(k+1) 上界"
+                     f"得到 γ>{sp.latex(g)}；{ln_infer}Cin(q) 上界 {Cb}，"
+                     "加权合并（Cin 权重 −1）得 Ci(q)>r。")
+    else:
+        g_env = SubGoal(
+            request={"type": "gamma", "power": "1", "comparison": "<",
+                     "rational": "0"},
+            note=f"上界包络矩 {sp.latex(R)}−ln{k + 1}−γ≥0（包络非负，解析成立）",
+            analytic=True)
+        g_ln_k = SubGoal(
+            request={"type": "ln_q", "power": qk, "comparison": ">",
+                     "rational": str(B)},
+            weight="1",
+            note=f"ln{k + 1} 下界 {B}，使 γ<{sp.latex(R)}−ln{k + 1}<{sp.latex(g)}")
+        g_ln_q = None if q_is_one else SubGoal(
+            request={"type": "ln_q", "power": qstr, "comparison": "<",
+                     "rational": str(Lb)},
+            weight="1", note=f"ln {qstr} 上界 {Lb}")
+        g_cin = SubGoal(
+            request={"type": cin_type, "power": qstr, "comparison": ">",
+                     "rational": str(Cb)},
+            weight="-1", note=f"Cin({qstr}) 下界 {Cb}（Ci 中为负项，需下界）")
+        relation = (f"γ<{sp.latex(g)}，{ln_clause}，Cin({qstr})>{Cb} "
+                    f"⟹ Ci({qstr})<{sp.latex(g + Lb - Cb)}={r}")
+        inference = ("由 Ci(q)=γ+ln q−Cin(q)：γ 经第 k 阶上界包络矩与 ln(k+1) 下界"
+                     f"得到 γ<{sp.latex(g)}；{ln_infer}Cin(q) 下界 {Cb}，"
+                     "加权合并（Cin 权重 −1）得 Ci(q)<r。")
+
+    goals = [g_env, g_ln_k]
+    terms = [
+        {"goal": 0, "atom": "gamma_envelope", "weight": "1", "analytic": True},
+        {"goal": 1, "atom": "ln_q", "power": qk, "weight": "1"},
+    ]
+    if g_ln_q is not None:
+        goals.append(g_ln_q)
+        terms.append({"goal": len(goals) - 1, "atom": "ln_q",
+                      "power": qstr, "weight": "1"})
+    goals.append(g_cin)
+    terms.append({"goal": len(goals) - 1, "atom": "cin_q", "weight": "-1"})
+    chain = {
+        "family": "ci",
+        "op": op,
+        "r": str(r),
+        "q": qstr,
+        "k": k,
+        "envelope": envelope,
+        "R": str(R),
+        "target_latex": f"Ci({qstr})",
+        "terms": terms,
+        "relation": relation,
+    }
+    return Plan(status="decomposed", kind="chain", raw=raw,
+                sub_goals=goals, inference=inference, chain=chain)
+
+
 def _ln_a_plan(raw: str, registry: dict | None) -> Plan:
     """ln A / ζ′(2)/ζ(2) 递延链规划（结构已结构化，端到端仍阻塞在上游矩空间）。
 
@@ -1313,6 +1498,14 @@ def decompose(text: str, registry: dict | None = None) -> Plan:
     if rf is not None and rf.type_name == "ln_pi" \
             and lf is not None and lf.is_rational():
         return _ln_pi_plan(rf, _flip(op), lf.arg, text, registry)
+
+    # Ci 加法链：Ci q = γ + ln q − Cin q（γ 走包络链，ln q/Cin 为求解子目标）
+    if lf is not None and lf.type_name == "ci_q" \
+            and rf is not None and rf.is_rational():
+        return _ci_plan(lf, op, rf.arg, text, registry)
+    if rf is not None and rf.type_name == "ci_q" \
+            and lf is not None and lf.is_rational():
+        return _ci_plan(rf, _flip(op), lf.arg, text, registry)
 
     # ϖ 上界：ϖ < r / r > ϖ → π/ϖ 双基准核（须在通用 lemniscate basic 之前拦截）
     varpi_upper = _varpi_upper_subgoal(lf, rf, op)

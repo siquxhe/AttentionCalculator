@@ -144,10 +144,23 @@ def merge_chain(plan: dict, items: list[dict], registry: dict) -> dict:
     op = chain.get("op")
     r = _rat(chain.get("r", "0"))
 
-    def bound_of(type_name: str) -> sp.Rational | None:
+    def bound_of(type_name: str, power: str | None = None,
+                 comparison: str | None = None) -> sp.Rational | None:
+        """按类型（可选 power/比较方向）取已求解子目标的有理界。
+
+        Ci 链含两条同为 ``ln_q`` 但 power/方向不同的子目标（γ 包络残差
+        ln(k+1) 与恒等式 ln q），故需 power+comparison 联合消歧；其余链
+        不传参，保持“取该类型第一条”的旧行为。
+        """
         for it in items:
-            if it["request"]["type"] == type_name:
-                return _rat(it["request"]["rational"])
+            req = it["request"]
+            if req["type"] != type_name:
+                continue
+            if power is not None and str(req.get("power")) != str(power):
+                continue
+            if comparison is not None and req.get("comparison") != comparison:
+                continue
+            return _rat(req["rational"])
         return None
 
     verified = False
@@ -188,6 +201,30 @@ def merge_chain(plan: dict, items: list[dict], registry: dict) -> dict:
                 verified = pb < pi_val and float(sp.log(pb)) > r
             else:
                 verified = pb > pi_val and float(sp.log(pb)) < r
+    elif family == "ci":
+        # Ci(q)=γ+ln q−Cin(q)。γ 界由包络矩 R_k 与残差 ln(k+1) 界 B 合成
+        # （γ 上下界同式 g=R_k−B，方向由两条 ln_q 子目标比较符决定）；
+        # 再与 ln q 界 L、Cin 界 C 线性合并：combo=g+L−C。
+        q = chain.get("q")
+        k = chain.get("k")
+        R = _rat(chain.get("R", "0"))
+        qk = str(k + 1) if k is not None else None
+        if op == ">":
+            B = bound_of("ln_q", qk, "<")   # ln(k+1) 上界 → γ 下界
+            C = bound_of("cin_q_upper", q)  # Cin 上界（负项需上界）
+        else:
+            B = bound_of("ln_q", qk, ">")   # ln(k+1) 下界 → γ 上界
+            C = bound_of("cin_q", q)        # Cin 下界（负项需下界）
+        if q == "1":
+            L = sp.Integer(0)               # ln 1 = 0 恒等，无 ln q 子目标
+        elif op == ">":
+            L = bound_of("ln_q", q, ">")    # ln q 下界
+        else:
+            L = bound_of("ln_q", q, "<")    # ln q 上界
+        if B is not None and L is not None and C is not None:
+            g = R - B
+            combo = g + L - C
+            verified = bool(combo >= r) if op == ">" else bool(combo <= r)
     else:
         raise ValueError(f"未知链式家族: {family}")
 

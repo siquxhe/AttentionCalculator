@@ -4,7 +4,7 @@
 
 本仓库 fork 自 [`lianghuatiaojiushi/AttentionCalculator`](https://github.com/lianghuatiaojiushi/AttentionCalculator)，主体是一套**独立的本地求解核心 `server/`**：
 
-- **本地核心（当前主线，117 个基本型）**：模板 → SymPy 符号积分 → 系数匹配 → 非负校验 → 输出 LaTeX，全程本地计算、不依赖网络；另含 5 个链式叶子、复合不等式分解与 LLM 编排工具。完整契约见 [`SKILL.md`](./SKILL.md) 与 [`references/API.md`](./references/API.md)。
+- **本地核心（当前主线，117 个基本型）**：模板 → SymPy 符号积分 → 系数匹配 → 非负校验 → 输出 LaTeX，全程本地计算、不依赖网络；另含 6 个链式叶子、复合不等式分解与 LLM 编排工具。完整契约见 [`SKILL.md`](./SKILL.md) 与 [`references/API.md`](./references/API.md)。
 - **旧 29 类词表兼容客户端**：[`scripts/remote_client.py`](./scripts/remote_client.py) 保留上游旧客户端的命令行参数与 `$$…$$` 输出，但**已改为进程内调用本地 `server/` 核心**，不再访问 `zhuyidao.net`、不含任何 HTTP 代码。旧 29 类词表全部路由到本地 117 类（25 个同名直连，`varpi` / `gauss` / `sin_q_degree` / `cos_q_degree` 四个别名在客户端内归一化），映射与覆盖审计见 [`references/API.md`](./references/API.md) 附录 A。
 
 > 本地 `server/` 没有 HTTP 服务；`scripts/remote_client.py` 是本地兼容 CLI，不是远程客户端。若要把本地 117 类通过 HTTP 对外提供，需要在 `server/` 之外另写适配层并部署。

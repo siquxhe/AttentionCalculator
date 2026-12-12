@@ -213,8 +213,8 @@ server/
 
 已接入 117 类：`pi`、`e`、`e_q`、`e_pi`、`e_sin_q`、`e_cos_q`、`ln_q`、`ln_q_square`、`ln_q_cube`、`ln_q_fourth`、`ln_q_fifth`、`ln_q_sixth`、`ln_q_seventh`、`ln_q_eighth`、`ln_q_ninth`、`ln_q_tenth`、`ln_q_eleventh`、`ln_q_twelfth`、`ln_q_thirteenth`、`ln_q_fourteenth`、`ln_q_fifteenth`、`ln_q_sixteenth`、`sin_q`、`cos_q`、`cos_pi_q`、`sin_pi_q`、`sinh_q`、`cosh_q`、
 `tan_q`、`cot_q`、`tanh_q`、`coth_q`、`arctan_q`、`arccot_q`、`artanh_q`、`arcoth_q`、
-`arsinh_q`、`arcosh_q`、`arcsin_q`、`zeta3`、`zeta5`、`zeta7`、`zeta9`、`zeta11`、`zeta13`、`zeta15`、`zeta17`、`zeta19`、`zeta21`、`zeta23`、`zeta25`、`zeta27`、`zeta29`、`zeta31`、`zeta33`、`zeta35`、`zeta37`、`zeta39`、`zeta41`、`zeta43`、`zeta45`、`zeta47`、`zeta49`、`zeta51`、`zeta53`、`zeta55`、`zeta57`、`zeta59`、`zeta61`、`zeta63`、`zeta65`、`zeta67`、`zeta69`、`zeta71`、`zeta73`、`zeta75`、`zeta77`、`zeta79`、`zeta81`、`zeta83`、`zeta85`、`zeta87`、`zeta89`、`zeta91`、`zeta93`、`zeta95`、`zeta97`、`zeta99`、`zeta101`、`zeta103`、`zeta105`、`zeta107`、`zeta109`、`zeta111`、`zeta113`、`zeta115`、`zeta117`、`zeta119`、`zeta121`、`zeta123`、`zeta125`（奇次工厂可续挂）、`catalan`、`pi_n`、`psi13`、`pow_q`、`gamma`、`golden`、`lemniscate`（ϖ，下界型）、`pi_over_varpi`（π/ϖ 双基准核，补 ϖ 上界；G=ϖ/π 为比值 pair，无独立规格）、`ein_q`/`ein_q_upper`（Ein(q) 指数积分下界核 + 上界辅助核，`<` 方向由 decompose 自动路由）、`li2_q`/`li2_q_upper`（Li₂(q) 二重对数，0<q<1，下界核 ln(1/(1−qx)) + 上界辅助核 qx/(1−qx)+ln(1−qx)，`<` 方向由 decompose 自动路由）、`si_q`/`si_q_upper`（Si(q) 正弦积分，q>0，下界核 sin(qx) + 上界辅助核 qx−sin(qx)，`<` 方向由 decompose 自动路由）、`cin_q`/`cin_q_upper`（Cin(q) 余弦积分，q>0，下界核 1−cos(qx) + 上界辅助核 q²x²/2−1+cos(qx)，`<` 方向由 decompose 自动路由；Ci 走 γ+ln q−Cin 加法链）。
-另有 `arccos_q`、`psi12`、`psi14`、`psi34`、`ln_pi` 五个链式叶子（不进注册表基本型，经恒等式/单调链拆成上述基本型子目标合并出证）。
+`arsinh_q`、`arcosh_q`、`arcsin_q`、`zeta3`、`zeta5`、`zeta7`、`zeta9`、`zeta11`、`zeta13`、`zeta15`、`zeta17`、`zeta19`、`zeta21`、`zeta23`、`zeta25`、`zeta27`、`zeta29`、`zeta31`、`zeta33`、`zeta35`、`zeta37`、`zeta39`、`zeta41`、`zeta43`、`zeta45`、`zeta47`、`zeta49`、`zeta51`、`zeta53`、`zeta55`、`zeta57`、`zeta59`、`zeta61`、`zeta63`、`zeta65`、`zeta67`、`zeta69`、`zeta71`、`zeta73`、`zeta75`、`zeta77`、`zeta79`、`zeta81`、`zeta83`、`zeta85`、`zeta87`、`zeta89`、`zeta91`、`zeta93`、`zeta95`、`zeta97`、`zeta99`、`zeta101`、`zeta103`、`zeta105`、`zeta107`、`zeta109`、`zeta111`、`zeta113`、`zeta115`、`zeta117`、`zeta119`、`zeta121`、`zeta123`、`zeta125`（奇次工厂可续挂）、`catalan`、`pi_n`、`psi13`、`pow_q`、`gamma`、`golden`、`lemniscate`（ϖ，下界型）、`pi_over_varpi`（π/ϖ 双基准核，补 ϖ 上界；G=ϖ/π 为比值 pair，无独立规格）、`ein_q`/`ein_q_upper`（Ein(q) 指数积分下界核 + 上界辅助核，`<` 方向由 decompose 自动路由）、`li2_q`/`li2_q_upper`（Li₂(q) 二重对数，0<q<1，下界核 ln(1/(1−qx)) + 上界辅助核 qx/(1−qx)+ln(1−qx)，`<` 方向由 decompose 自动路由）、`si_q`/`si_q_upper`（Si(q) 正弦积分，q>0，下界核 sin(qx) + 上界辅助核 qx−sin(qx)，`<` 方向由 decompose 自动路由）、`cin_q`/`cin_q_upper`（Cin(q) 余弦积分，q>0，下界核 1−cos(qx) + 上界辅助核 q²x²/2−1+cos(qx)，`<` 方向由 decompose 自动路由；Ci 已由 γ+ln q−Cin 加法链落地，见下）。
+另有 `arccos_q`、`psi12`、`psi14`、`psi34`、`ln_pi`、`ci_q` 六个链式叶子（不进注册表基本型，经恒等式/单调链拆成上述基本型子目标合并出证）。
 
 求解器已支持：多基准项带理数系数的线性组合目标式、积分闭式缓存、墙钟超时保护、
 多项式系数公因子提取、`ln_q` 分母幂次 `s` 升幂搜索、积分结果后处理钩子（arctan 类用
@@ -253,6 +253,7 @@ server/
 - `psi12`（ψ′(1/2)=π²/2）链式叶子已路由：比较 `ψ′(1/2) ? r` 归约为 `π² ? 2r` 的 `pi_n` 子目标，按 1/2 权重回代；
 - `psi14`（ψ′(1/4)=π²+8C）、`psi34`（ψ′(3/4)=π²−8C）链式叶子已端到端打通：拆成 `pi_n`（π²）与 `catalan`（C）
   两条子目标，按 ±8 权重组合，链式合并复核 `π²±8C` 与目标有理界的方向；`gamma` n=1 包络链、`arccos` 链同走该骨架；
+- `ci_q`（Ci(q)=γ+ln q−Cin(q)，q>0）加法链已端到端打通（2026-12-13，#175）：γ 有理界复用 `gamma` 多阶包络矩（analytic 包络步 + `ln(k+1)` 残差 `ln_q` 子目标，k=3 起），再与 `ln q` 界、`cin_q`/`cin_q_upper` 界加权合并（Cin 权重 −1）；`merge_chain` 新增 `ci` 家族，并按 (类型, power, 比较方向) 对两条同 power 的 `ln_q` 子目标消歧；q=1 时 `ln1=0` 省略 `ln q` 子目标。实测 `Ci(2)>2/5`、`Ci(2)<1/2`、`Ci(1)>1/4` 均 `verified`（`tests/test_ci.py`）；
 - 分解骨架：幂次嵌套、对数/指数套非有理数自变量、比值套比值、函数比值右端非 1（函数带系数比较）、
   差式另一侧为跨类型复合叶子仍递延；
   右端乘积/比值已翻转不等号后复用左端计划；嵌套乘积/比值支持多层上下文递归与子目标提升，
@@ -260,7 +261,7 @@ server/
   乘积对基本叶子取中间有理数 c 拆成「叶子 ? c」与「乘积 ? c」，乘积侧再按因子界拆分；
   右端为 1 的函数比值交叉相乘后走成对放缩；差式两侧常数可先算术合并再递归拆分复合因子；
 - 合并骨架：`execute_plan` 在子目标全部求解后自动线性合并、复核等式并提取公共
-  `x`、`(1−x)` 因子；同核积分体走 `merge_plan`，异核恒等式链（arccos / ψ′1/4,3/4 / γ）
+  `x`、`(1−x)` 因子；同核积分体走 `merge_plan`，异核恒等式链（arccos / ψ′1/4,3/4 / γ / lnπ / Ci）
   走 `merge_chain`，按恒等式权重做有理算术复核；乘积分解的非有理权重、多项式配方与更细的排版优雅度仍可继续优化；
 - 非负性与等式正确性由本地代码保证，LLM 不参与计算。
 
