@@ -49,7 +49,7 @@ FUNC_ALIASES: dict[str, str] = {
 
 # 排版归一化时需要去掉的 LaTeX 反斜杠
 _LATEX_NAMES = ["pi", "ln", "sin", "cos", "sinh", "cosh", "arsinh", "asinh",
-                "arcsin", "arccos", "zeta", "psi"]
+                "arcsin", "arccos", "zeta", "psi", "ein"]
 
 
 @dataclass
@@ -727,6 +727,25 @@ def _match_varpi(s: str) -> Leaf | None:
     return None
 
 
+def _match_ein(s: str) -> Leaf | None:
+    """Ein(q) 指数积分：Ein/ein/EIN/Eintegral/指数积分，带有理自变量 q。
+
+    统一归到主类型 ``ein_q``（下界核）；``Ein(q)<r`` 的上界方向由
+    ``decompose._leaf_request`` 路由到 ``ein_q_upper``。
+    """
+    m = re.fullmatch(
+        rf"(?:({_RATIONAL_RE})\s*)?(?:eintegral|ein|指数积分)\s*\(?\s*"
+        rf"({_RATIONAL_RE})\s*\)?",
+        s, flags=re.IGNORECASE,
+    )
+    if m:
+        coef, q = m.group(1) or "1", m.group(2)
+        latex = f"Ein({q})" if coef == "1" else f"{coef}·Ein({q})"
+        return Leaf(kind="func", type_name="ein_q", coefficient=coef, arg=q,
+                    latex=latex)
+    return None
+
+
 def _match_gauss(s: str) -> Leaf | None:
     """高斯常数 G=ϖ/π=0.8346…：G / gauss / 高斯常数 写法。
 
@@ -795,6 +814,7 @@ def _match_leaf(s: str) -> Leaf | None:
             or _match_ln_sixteenth(stripped)
             or _match_trig_pi(stripped) or _match_ln_pi(stripped)
             or _match_zp2(stripped)
+            or _match_ein(stripped)
             or _match_func(stripped)
             or _match_gamma(stripped) or _match_golden(stripped)
             or _match_varpi(stripped) or _match_gauss(stripped)

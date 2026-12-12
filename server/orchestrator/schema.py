@@ -102,6 +102,8 @@ SUPPORTED_TYPES = [
     "golden",
     "lemniscate",
     "pi_over_varpi",
+    "ein_q",
+    "ein_q_upper",
 ]
 
 # 文本里出现的常数写法 -> 内部类型名（自然语言解析目前仅覆盖 pi/e）
@@ -225,6 +227,8 @@ TYPE_DESCRIPTIONS: dict[str, str] = {
     "golden": "黄金分割率 φ=(1+√5)/2 与有理数比较（√(4+x) 核）",
     "lemniscate": "双纽线周率 ϖ=2.622… 与有理数比较（1/√(1−x⁴) Beta 核，下界型）",
     "pi_over_varpi": "π/ϖ 双基准辅助核（residue 1/2 矩），π/ϖ>π/r 等价 ϖ<r，补 ϖ 上界；闭式引导可直出 ϖ<2.63（m=125）等高 m 紧界，右端支持小数",
+    "ein_q": "Ein(q) 指数积分（q>0，∫₀¹(1−e^{−qx})/x dx，下界核）与有理数比较",
+    "ein_q_upper": "Ein(q) 上界辅助核（qx−1+e^{−qx}，其 1/x 矩为 q−Ein(q)）；Ein(q)<r 由 decompose 路由到此",
 }
 
 # 工具参数 JSON Schema（function-calling 风格）

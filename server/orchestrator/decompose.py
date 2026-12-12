@@ -164,6 +164,19 @@ def _leaf_request(leaf: Leaf, comparison: str, rational: str,
         if not note:
             note = "ϖ 上界：等价 π/ϖ>π/r，走 π/ϖ 双基准上界核"
         return SubGoal(request=req, note=note, intermediate=intermediate)
+
+    # Ein(q) 上界目标 Ein(q)<r：下界型 ein_q 核只能证 Ein(q)>r，改发上界核
+    # ein_q_upper（qx−1+e^{−qx}，其 1/x 矩为 q−Ein(q)，目标 r−Ein(q)）。
+    # func 叶子的有理系数已由 _normalize_func_coef 折进 rational，故此处不看
+    # leaf.coefficient；power 必须保留自变量 q（ϖ 是常数才固定为 "1"）。
+    if (leaf.kind == "func" and leaf.type_name == "ein_q"
+            and comparison == "<"):
+        req = {"type": "ein_q_upper", "power": leaf.arg,
+               "comparison": "<", "rational": rational}
+        if not note:
+            note = "Ein 上界：走 1/x 指数上界核（qx−1+e^{−qx}）"
+        return SubGoal(request=req, note=note, intermediate=intermediate)
+
     return SubGoal(request=leaf.to_request(comparison, rational),
                    note=note, intermediate=intermediate)
 
