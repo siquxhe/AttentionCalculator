@@ -18,14 +18,14 @@ from core.latex import (common_denom, frac, one_minus_pow, poly_latex,
                          render_ninth_poly, render_tenth_poly,
                          render_eleventh_poly, render_twelfth_poly,
                          render_thirteenth_poly, render_fourteenth_poly,
-                         render_fifteenth_poly,
+                         render_fifteenth_poly, render_sixteenth_poly,
                          var_pow, wrap_poly)
 from core.nonnegative import (check_cubic, check_linear, check_quadratic,
                               check_quartic, check_quintic, check_sixth,
                               check_seventh, check_eighth, check_ninth,
                               check_tenth, check_eleventh, check_twelfth,
                               check_thirteenth, check_fourteenth,
-                              check_fifteenth)
+                              check_fifteenth, check_sixteenth)
 from core.solver import TypeSpec
 from core.integrals.exp_trig import make_assistant
 from core.integrals.lnq_base import make_lnq_base_assistant
@@ -42,6 +42,7 @@ from core.integrals.lnq_twelfth import make_lnq_twelfth_assistant
 from core.integrals.lnq_thirteenth import make_lnq_thirteenth_assistant
 from core.integrals.lnq_fourteenth import make_lnq_fourteenth_assistant
 from core.integrals.lnq_fifteenth import make_lnq_fifteenth_assistant
+from core.integrals.lnq_sixteenth import make_lnq_sixteenth_assistant
 
 
 def _values(coeffs: dict) -> list:
@@ -823,4 +824,62 @@ lnq15_spec = TypeSpec(
     constant_latex=lambda q: f"(\\ln {sp.latex(q)})^15",
     integral_assistant=make_lnq_fifteenth_assistant(),
     max_order=30,
+)
+
+
+# ---------- ln_q_sixteenth：(ln q)^16 幂型（文章第 8 型，n=16 原型） ----------
+#
+# 核 ∫₀¹ x^m(1-x)^n(a+bx+…+qx¹⁶)·ln¹⁵(1+(q-1)x)/(1+(q-1)x) dx，
+# 结果为 1、ln q、…、(ln q)¹⁶ 的有理线性组合；
+# 十六次多项式在 [0,1] 恒非负由 Bernstein 十六次系数准则判定。仅落地 q>1、n=16 原型。
+
+def _lnq16_integrand(x, m: int, n: int, coeffs: dict, q: sp.Rational,
+                     s: int = 1) -> sp.Expr:
+    a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq = _values(coeffs)
+    inner = 1 + (q - 1) * x
+    return (x ** m * (1 - x) ** n
+            * (a + b * x + c * x ** 2 + d * x ** 3 + e * x ** 4 + f * x ** 5
+               + g * x ** 6 + h * x ** 7 + i * x ** 8 + j * x ** 9
+               + k * x ** 10 + l * x ** 11 + mm * x ** 12 + nn * x ** 13
+               + oo * x ** 14 + pp * x ** 15 + qq * x ** 16)
+            * sp.log(inner) ** 15 / inner)
+
+
+def _lnq16_nonnegative(coeffs: dict) -> bool:
+    a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq = _values(coeffs)
+    return check_sixteenth(a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq)
+
+
+def _lnq16_render(m: int, n: int, coeffs: dict, q: sp.Rational,
+                  s: int = 1) -> str:
+    a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq = _values(coeffs)
+    poly, denom, gfac = render_sixteenth_poly(
+        a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq)
+    poly_part = "" if poly == "1" else wrap_poly(poly)
+    inner = f"1+{sp.latex(q - 1)}x" if q - 1 != 1 else "1+x"
+    num = f"{var_pow(m)}{one_minus_pow(n)}{poly_part}\\ln^{{15}}({inner})"
+    den = f"{denom}({inner})" if denom > 1 else inner
+    out = frac(num, den)
+    return f"{gfac}{out}" if gfac > 1 else out
+
+
+lnq16_spec = TypeSpec(
+    name="ln_q_sixteenth",
+    n_vars=17,
+    constant=lambda q: sp.log(q) ** 16,
+    basis=lambda q: [sp.log(q), sp.log(q) ** 2, sp.log(q) ** 3,
+                     sp.log(q) ** 4, sp.log(q) ** 5, sp.log(q) ** 6,
+                     sp.log(q) ** 7, sp.log(q) ** 8, sp.log(q) ** 9,
+                     sp.log(q) ** 10, sp.log(q) ** 11, sp.log(q) ** 12,
+                     sp.log(q) ** 13, sp.log(q) ** 14, sp.log(q) ** 15,
+                     sp.log(q) ** 16],
+    integrand=_lnq16_integrand,
+    nonnegative=_lnq16_nonnegative,
+    render_integrand=_lnq16_render,
+    power_role="argument",
+    constant_latex=lambda q: f"(\\ln {sp.latex(q)})^16",
+    integral_assistant=make_lnq_sixteenth_assistant(),
+    # 2026-12-12 实测三界（>1/353、<1/352、>1/354）首个可行组合均为 m=1,n=36
+    # （n=15 为 m=4,n=30，可行域继续向高 n 推移）；取 40 留余量。
+    max_order=40,
 )

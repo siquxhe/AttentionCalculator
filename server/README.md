@@ -211,7 +211,7 @@ server/
 
 ## 当前限制
 
-已接入 108 类：`pi`、`e`、`e_q`、`e_pi`、`e_sin_q`、`e_cos_q`、`ln_q`、`ln_q_square`、`ln_q_cube`、`ln_q_fourth`、`ln_q_fifth`、`ln_q_sixth`、`ln_q_seventh`、`ln_q_eighth`、`ln_q_ninth`、`ln_q_tenth`、`ln_q_eleventh`、`ln_q_twelfth`、`ln_q_thirteenth`、`ln_q_fourteenth`、`ln_q_fifteenth`、`sin_q`、`cos_q`、`cos_pi_q`、`sin_pi_q`、`sinh_q`、`cosh_q`、
+已接入 109 类：`pi`、`e`、`e_q`、`e_pi`、`e_sin_q`、`e_cos_q`、`ln_q`、`ln_q_square`、`ln_q_cube`、`ln_q_fourth`、`ln_q_fifth`、`ln_q_sixth`、`ln_q_seventh`、`ln_q_eighth`、`ln_q_ninth`、`ln_q_tenth`、`ln_q_eleventh`、`ln_q_twelfth`、`ln_q_thirteenth`、`ln_q_fourteenth`、`ln_q_fifteenth`、`ln_q_sixteenth`、`sin_q`、`cos_q`、`cos_pi_q`、`sin_pi_q`、`sinh_q`、`cosh_q`、
 `tan_q`、`cot_q`、`tanh_q`、`coth_q`、`arctan_q`、`arccot_q`、`artanh_q`、`arcoth_q`、
 `arsinh_q`、`arcosh_q`、`arcsin_q`、`zeta3`、`zeta5`、`zeta7`、`zeta9`、`zeta11`、`zeta13`、`zeta15`、`zeta17`、`zeta19`、`zeta21`、`zeta23`、`zeta25`、`zeta27`、`zeta29`、`zeta31`、`zeta33`、`zeta35`、`zeta37`、`zeta39`、`zeta41`、`zeta43`、`zeta45`、`zeta47`、`zeta49`、`zeta51`、`zeta53`、`zeta55`、`zeta57`、`zeta59`、`zeta61`、`zeta63`、`zeta65`、`zeta67`、`zeta69`、`zeta71`、`zeta73`、`zeta75`、`zeta77`、`zeta79`、`zeta81`、`zeta83`、`zeta85`、`zeta87`、`zeta89`、`zeta91`、`zeta93`、`zeta95`、`zeta97`、`zeta99`、`zeta101`、`zeta103`、`zeta105`、`zeta107`、`zeta109`、`zeta111`、`zeta113`、`zeta115`、`zeta117`、`zeta119`、`zeta121`、`zeta123`、`zeta125`（奇次工厂可续挂）、`catalan`、`pi_n`、`psi13`、`pow_q`、`gamma`、`golden`、`lemniscate`（ϖ，下界型）、`pi_over_varpi`（π/ϖ 双基准核，补 ϖ 上界；G=ϖ/π 为比值 pair，无独立规格）。
 另有 `arccos_q`、`psi12`、`psi14`、`psi34`、`ln_pi` 五个链式叶子（不进注册表基本型，经恒等式/单调链拆成上述基本型子目标合并出证）。
@@ -223,7 +223,7 @@ server/
 
 尚未接入（按施工计划后续推进）：
 
-- `ln_q_square`（(ln q)²）至 `ln_q_fifteenth`（(ln q)¹⁵，n=2…15）与 `golden`（φ）已落地；`lemniscate`（ϖ）下界型与 `pi_over_varpi`（π/ϖ 双基准核，补 ϖ 上界 `ϖ<r`）均已端到端出证，G=ϖ/π 走比值 pair 路由，ϖ 上界子目标已由 `_leaf_request` 改发 `pi_over_varpi`（下界仍 lemniscate），根式核混合 pair 由 `merge_safe` 守卫跳过单条积分合并、逐条出证后传递，`ϖ/π<1` 端到端通过；2026-12-12 再补带系数 ϖ（`c·ϖ?r ⇔ ϖ?r/c`，parser 归一化、客户端透传）与显式 `π/ϖ>π/r` 比值文本（`decompose._pi_over_varpi_plan` 约去 π 归核）路由，`ϖ/π`（G）仍走 pair；同日增闭式引导直出高 m 紧上界（`ϖ<2.63` m=125、`ϖ<2.625` m=335，秒级，绕过暴力搜索 `max_order=20` 硬顶，候选仍过非负+严格等式校验，假上界如实拒绝）并支持小数右端（`ϖ<2.63`、CLI `--rational 2.63` 精确转分数）；Γ 分数等其余特殊常数仍属批次 C；
+- `ln_q_square`（(ln q)²）至 `ln_q_sixteenth`（(ln q)¹⁶，n=2…16）与 `golden`（φ）已落地；n=16 三界 `>1/353`、`<1/352`、`>1/354` 均在 m=1,n=36 出证（`max_order=40`，矩助手新增 `_M_CACHE` 单单项式缓存剪枝，冷启动首条约 78s）；`lemniscate`（ϖ）下界型与 `pi_over_varpi`（π/ϖ 双基准核，补 ϖ 上界 `ϖ<r`）均已端到端出证，G=ϖ/π 走比值 pair 路由，ϖ 上界子目标已由 `_leaf_request` 改发 `pi_over_varpi`（下界仍 lemniscate），根式核混合 pair 由 `merge_safe` 守卫跳过单条积分合并、逐条出证后传递，`ϖ/π<1` 端到端通过；2026-12-12 再补带系数 ϖ（`c·ϖ?r ⇔ ϖ?r/c`，parser 归一化、客户端透传）与显式 `π/ϖ>π/r` 比值文本（`decompose._pi_over_varpi_plan` 约去 π 归核）路由，`ϖ/π`（G）仍走 pair；同日增闭式引导直出高 m 紧上界（`ϖ<2.63` m=125、`ϖ<2.625` m=335，秒级，绕过暴力搜索 `max_order=20` 硬顶，候选仍过非负+严格等式校验，假上界如实拒绝）并支持小数右端（`ϖ<2.63`、CLI `--rational 2.63` 精确转分数）；Γ 分数等其余特殊常数仍属批次 C；
 - `gamma`（欧拉常数 γ）多阶包络矩链式界已端到端打通：k=1,2,3 包络矩闭式 + ln(k+1) 残差 ln_q 子目标，
   链式合并出 γ 的有理界（γ>1/2、γ<7/10、γ>4/7、γ<3/5）；更紧界受子目标量级限制；
 - `ln A`（葛莱佘-金可林常数对数）递延：核 `x^n(1−x)^n(a+bx)/((1+x)² ln(1/x))` 结果跨

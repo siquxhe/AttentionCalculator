@@ -180,6 +180,17 @@ def check_fifteenth(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p) -> bool:
     return _bernstein(15, coeffs)
 
 
+def check_sixteenth(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q) -> bool:
+    """f(x)=a+bx+…+qx¹⁶ 在 [0,1] 恒非负（Bernstein 十六次系数充分准则）。
+
+    Bernstein 系数 ``B_k=Σ_{j=0}^k C(k,j)/C(16,j)·a_j``，全非负则多项式在
+    [0,1] 恒非负（充分条件，有理数上比较）。
+    """
+    coeffs = [sp.Rational(v) for v in
+              (a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q)]
+    return _bernstein(16, coeffs)
+
+
 def _bernstein(degree: int, coeffs: list[sp.Rational]) -> bool:
     """通用 Bernstein 系数充分准则：各次 Bernstein 系数全非负。"""
     bernstein = []

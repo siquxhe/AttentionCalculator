@@ -639,6 +639,32 @@ def _match_ln_fifteenth(s: str) -> Leaf | None:
                 arg=q, latex=latex)
 
 
+def _match_ln_sixteenth(s: str) -> Leaf | None:
+    """匹配 ``(ln q)^16`` 叶子（文章第 8 型 n=16 原型），归约到 ``ln_q_sixteenth``。"""
+    coef_pat = rf"(?:({_RATIONAL_RE})\s*·?\s*)?"
+    m = re.fullmatch(
+        coef_pat + r"\(?\s*ln\s*\(?\s*(" + _RATIONAL_RE + r")\s*\)?\)?\s*\^\{?16\}?",
+        s,
+    )
+    if m is None:
+        m = re.fullmatch(
+            coef_pat + r"ln\^\{?16\}?\s*\(\s*(" + _RATIONAL_RE + r")\s*\)?",
+            s,
+        )
+    if m is None:
+        return None
+    coef, q = m.group(1) or "1", m.group(2)
+    try:
+        parse_rational(coef)
+        parse_rational(q)
+    except Exception:
+        return None
+    body = f"(\\ln {q})^16"
+    latex = body if coef == "1" else f"{coef}·{body}"
+    return Leaf(kind="func", type_name="ln_q_sixteenth", coefficient=coef,
+                arg=q, latex=latex)
+
+
 def _match_ln_pi(s: str) -> Leaf | None:
     """匹配 ``ln π`` / ``ln(pi)`` 复合叶子，归约到 ``ln_pi`` 链式类型。"""
     m = re.fullmatch(r"ln\s*\(?\s*(π|pi)\s*\)?", s)
@@ -766,6 +792,7 @@ def _match_leaf(s: str) -> Leaf | None:
             or _match_ln_tenth(stripped) or _match_ln_eleventh(stripped)
             or _match_ln_twelfth(stripped) or _match_ln_thirteenth(stripped)
             or _match_ln_fourteenth(stripped) or _match_ln_fifteenth(stripped)
+            or _match_ln_sixteenth(stripped)
             or _match_trig_pi(stripped) or _match_ln_pi(stripped)
             or _match_zp2(stripped)
             or _match_func(stripped)
