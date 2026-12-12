@@ -79,10 +79,50 @@ def test_structural_lock_documented():
     print("[OK] 锁定关系与不可约头项已固化：ζ′(2) standalone 界在本矩空间内不可达")
 
 
+def test_div_ratio_absent_from_moment_space():
+    """#164 复核（Div 原子 #145 + lnπ 单调链落地后）：目标侧商基准已支持，
+    但 ζ′(2) 几何级数矩空间不产出商原子 ζ′(2)/ζ(2)，故 ln A 函数方程仍无法闭合。
+
+    矩闭式 ``zp2_integral(P)`` 是 ZP2、ZETA2、GAMMA·ZETA2、γ/ln n 头项与有理项的
+    线性组合，从不出现 ``ZP2/ZETA2`` 商；把 Div 基准放进 basis 后其系数恒为 0，
+    主原子 ZP2 仍留在 rest。正对照证明 Div 匹配器本身正常（排除假阴性）。
+    """
+    D = ZP2 / ZETA2
+    basis = [D, GAMMA]
+
+    # S≠0 的多项式：商原子缺席、Div 系数 0、主原子 ZP2 未被商基准吸收。
+    nonzero_sum_polys = [
+        sp.Integer(1),
+        x,
+        sp.Symbol("a") + sp.Symbol("b") * x
+        + sp.Symbol("c") * x ** 2 + sp.Symbol("d") * x ** 3,
+    ]
+    for P in nonzero_sum_polys:
+        I = sp.expand(zp2_integral(P, x))
+        assert D not in I.atoms(sp.Mul), f"矩中不应出现商原子: {P}"
+        coefs, rest = _decompose(I, basis)
+        assert sp.simplify(coefs[0]) == 0, (P, coefs)
+        assert rest.has(ZP2), f"主原子 ZP2 应留在 rest: {P}"
+
+    # S=0 的 x(1−x)：ZP2/ZETA2 领头项随 S 抵消（见结构锁），商原子同样缺席。
+    P0 = x * (1 - x)
+    I0 = sp.expand(zp2_integral(P0, x))
+    assert D not in I0.atoms(sp.Mul)
+    coefs0, _ = _decompose(I0, basis)
+    assert sp.simplify(coefs0[0]) == 0
+
+    # 正对照：合成商项 3·ZP2/ZETA2 + 2γ 被 Div 基准正确匹配。
+    coefs, rest = _decompose(3 * D + 2 * GAMMA, basis)
+    assert sp.simplify(coefs[0]) == 3 and sp.simplify(coefs[1]) == 2
+    assert rest == 0
+    print("[OK] Div 商原子在 ζ′(2) 矩空间不可达（目标侧 #145 已支持，矩侧仍阻塞 ln A）")
+
+
 def main() -> int:
     test_monomial_moments_vs_mpmath()
     test_composite_vs_mpmath()
     test_structural_lock_documented()
+    test_div_ratio_absent_from_moment_space()
     print("\nζ′(2) 助手原型用例通过。")
     return 0
 
