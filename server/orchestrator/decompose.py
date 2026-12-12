@@ -199,6 +199,16 @@ def _leaf_request(leaf: Leaf, comparison: str, rational: str,
             note = "Si 上界：走 1/x 正弦上界核（qx−sin(qx)）"
         return SubGoal(request=req, note=note, intermediate=intermediate)
 
+    # Cin(q) 上界目标 Cin(q)<r：下界型 cin_q 核只能证 Cin(q)>r，改发上界核
+    # cin_q_upper（q²x²/2−1+cos(qx)，其 1/x 矩为 q²/4−Cin(q)，目标 r−Cin(q)）。
+    if (leaf.kind == "func" and leaf.type_name == "cin_q"
+            and comparison == "<"):
+        req = {"type": "cin_q_upper", "power": leaf.arg,
+               "comparison": "<", "rational": rational}
+        if not note:
+            note = "Cin 上界：走 1/x 余弦上界核（q²x²/2−1+cos(qx)）"
+        return SubGoal(request=req, note=note, intermediate=intermediate)
+
     return SubGoal(request=leaf.to_request(comparison, rational),
                    note=note, intermediate=intermediate)
 

@@ -108,6 +108,8 @@ SUPPORTED_TYPES = [
     "li2_q_upper",
     "si_q",
     "si_q_upper",
+    "cin_q",
+    "cin_q_upper",
 ]
 
 # 文本里出现的常数写法 -> 内部类型名（自然语言解析目前仅覆盖 pi/e）
@@ -237,6 +239,8 @@ TYPE_DESCRIPTIONS: dict[str, str] = {
     "li2_q_upper": "Li₂(q) 上界辅助核（qx/(1−qx)+ln(1−qx)，其 1/x 矩为 −Li₂(q)−ln(1−q)）；Li₂(q)<r 由 decompose 路由到此",
     "si_q": "Si(q) 正弦积分（q>0，∫₀¹ sin(qx)/x dx，下界核 sin(qx)）与有理数比较",
     "si_q_upper": "Si(q) 上界辅助核（qx−sin(qx)，其 1/x 矩为 q−Si(q)）；Si(q)<r 由 decompose 路由到此",
+    "cin_q": "Cin(q) 余弦积分（q>0，∫₀¹(1−cos(qx))/x dx，下界核 1−cos(qx)）与有理数比较",
+    "cin_q_upper": "Cin(q) 上界辅助核（q²x²/2−1+cos(qx)，其 1/x 矩为 q²/4−Cin(q)）；Cin(q)<r 由 decompose 路由到此",
 }
 
 # 工具参数 JSON Schema（function-calling 风格）

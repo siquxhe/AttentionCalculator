@@ -3,12 +3,12 @@
 本地注意力计算器兼容客户端（原 scripts/remote_client.py 已从线上瘦客户端迁移）。
 
 历史：本文件最初是调用托管服务 zhuyidao.net 的 HTTP 瘦客户端（旧 29 类词表）。
-2026-12-12 起改为**进程内调用仓库本地 ``server/`` 115 类求解核心**，不再发起任何
+2026-12-12 起改为**进程内调用仓库本地 ``server/`` 117 类求解核心**，不再发起任何
 网络请求，也不依赖线上服务；旧的 urllib / ``/calculate`` / ``/get_integral_image``
 / ``--base-url`` 代码已删除。
 
 兼容旧调用：
-- 115 个规范键（见 ``server/orchestrator/schema.py::SUPPORTED_TYPES``）原样透传；
+- 117 个规范键（见 ``server/orchestrator/schema.py::SUPPORTED_TYPES``）原样透传；
 - 旧 29 类词表中 4 个非规范名在此归一化到本地路径：
   * ``varpi``        复用 parser 的 ϖ 归一化：``c·ϖ ? r`` 先归约为 ``ϖ ? r/c``
                      （c>0），``>`` 走 lemniscate，``<`` 自动改发 pi_over_varpi
@@ -168,7 +168,7 @@ def render_result(payload) -> tuple[str, int]:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "本地注意力计算器兼容客户端：进程内调用 server/ 115 类求解核心，"
+            "本地注意力计算器兼容客户端：进程内调用 server/ 117 类求解核心，"
             "支持全部规范键与旧 29 类词表别名（varpi / gauss / 角度制）。"
         ),
         epilog="""\
@@ -180,12 +180,12 @@ def main(argv=None) -> int:
   python scripts/remote_client.py --type gauss --power 1 --comparison "<" --rational 1
   python scripts/remote_client.py --type arsinh_q --power 3/2 --comparison ">" --rational 4/5
 说明:
-  本脚本已不再访问 zhuyidao.net；旧 29 类到本地 115 类的映射见 references/API.md 附录 A。
+  本脚本已不再访问 zhuyidao.net；旧 29 类到本地 117 类的映射见 references/API.md 附录 A。
   双参数类型可用 --power2；--max-order 调整幂次搜索上限（默认 6）。""",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--type", required=True,
-                        help="115 规范键或旧 29 类别名")
+                        help="117 规范键或旧 29 类别名")
     parser.add_argument("--power", required=True,
                         help="系数 / 自变量 / 角度制度数")
     parser.add_argument("--comparison", choices=[">", "<"], required=True)
@@ -214,7 +214,7 @@ def main(argv=None) -> int:
         else:
             raise SolverError(
                 "unsupported_type",
-                f"不支持的类型: {t}（既不是本地 115 规范键，也不是旧 29 类别名）",
+                f"不支持的类型: {t}（既不是本地 117 规范键，也不是旧 29 类别名）",
             )
         text, code = render_result(payload)
         print(text)

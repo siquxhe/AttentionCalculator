@@ -38,6 +38,7 @@ from .lemniscate import lemniscate_spec, pi_over_varpi_spec
 from .ein import ein_q_spec, ein_q_upper_spec
 from .li2 import li2_q_spec, li2_q_upper_spec
 from .si import si_q_spec, si_q_upper_spec
+from .cin import cin_q_spec, cin_q_upper_spec
 
 REGISTRY = {
     "pi": pi_spec,
@@ -155,4 +156,6 @@ REGISTRY = {
     "li2_q_upper": li2_q_upper_spec,
     "si_q": si_q_spec,
     "si_q_upper": si_q_upper_spec,
+    "cin_q": cin_q_spec,
+    "cin_q_upper": cin_q_upper_spec,
 }

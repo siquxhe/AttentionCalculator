@@ -787,6 +787,27 @@ def _match_si(s: str) -> Leaf | None:
     return None
 
 
+def _match_cin(s: str) -> Leaf | None:
+    """Cin(q) 余弦积分：Cin/cin/余弦积分（函数），带有理自变量 q。
+
+    统一归到主类型 ``cin_q``（下界核）；``Cin(q)<r`` 的上界方向由
+    ``decompose._leaf_request`` 路由到 ``cin_q_upper``。注意与普通 ``sin(q)``
+    区分：``cin`` 后必须紧跟自变量，``sin(...)`` 因首字母与多出的 n 不会命中。
+    """
+    m = re.fullmatch(
+        rf"(?:({_RATIONAL_RE})\s*)?"
+        rf"(?:余弦积分函数|余弦积分|cin)\s*\(?\s*"
+        rf"({_RATIONAL_RE})\s*\)?",
+        s, flags=re.IGNORECASE,
+    )
+    if m:
+        coef, q = m.group(1) or "1", m.group(2)
+        latex = f"Cin({q})" if coef == "1" else f"{coef}·Cin({q})"
+        return Leaf(kind="func", type_name="cin_q", coefficient=coef, arg=q,
+                    latex=latex)
+    return None
+
+
 def _match_gauss(s: str) -> Leaf | None:
     """高斯常数 G=ϖ/π=0.8346…：G / gauss / 高斯常数 写法。
 
@@ -858,6 +879,7 @@ def _match_leaf(s: str) -> Leaf | None:
             or _match_ein(stripped)
             or _match_li2(stripped)
             or _match_si(stripped)
+            or _match_cin(stripped)
             or _match_func(stripped)
             or _match_gamma(stripped) or _match_golden(stripped)
             or _match_varpi(stripped) or _match_gauss(stripped)
