@@ -766,6 +766,27 @@ def _match_li2(s: str) -> Leaf | None:
     return None
 
 
+def _match_si(s: str) -> Leaf | None:
+    """Si(q) 正弦积分：Si/si/正弦积分（函数），带有理自变量 q。
+
+    统一归到主类型 ``si_q``（下界核）；``Si(q)<r`` 的上界方向由
+    ``decompose._leaf_request`` 路由到 ``si_q_upper``。注意与普通 ``sin(q)``
+    区分：``si`` 后必须紧跟自变量，``sin(...)`` 因多出的 ``n`` 不会命中本匹配。
+    """
+    m = re.fullmatch(
+        rf"(?:({_RATIONAL_RE})\s*)?"
+        rf"(?:正弦积分函数|正弦积分|si)\s*\(?\s*"
+        rf"({_RATIONAL_RE})\s*\)?",
+        s, flags=re.IGNORECASE,
+    )
+    if m:
+        coef, q = m.group(1) or "1", m.group(2)
+        latex = f"Si({q})" if coef == "1" else f"{coef}·Si({q})"
+        return Leaf(kind="func", type_name="si_q", coefficient=coef, arg=q,
+                    latex=latex)
+    return None
+
+
 def _match_gauss(s: str) -> Leaf | None:
     """高斯常数 G=ϖ/π=0.8346…：G / gauss / 高斯常数 写法。
 
@@ -836,6 +857,7 @@ def _match_leaf(s: str) -> Leaf | None:
             or _match_zp2(stripped)
             or _match_ein(stripped)
             or _match_li2(stripped)
+            or _match_si(stripped)
             or _match_func(stripped)
             or _match_gamma(stripped) or _match_golden(stripped)
             or _match_varpi(stripped) or _match_gauss(stripped)

@@ -188,6 +188,17 @@ def _leaf_request(leaf: Leaf, comparison: str, rational: str,
             note = "Li₂ 上界：走 1/x 二重对数上界核（qx/(1−qx)+ln(1−qx)）"
         return SubGoal(request=req, note=note, intermediate=intermediate)
 
+    # Si(q) 上界目标 Si(q)<r：下界型 si_q 核只能证 Si(q)>r，改发上界核
+    # si_q_upper（qx−sin(qx)，其 1/x 矩为 q−Si(q)，目标 r−Si(q)）。
+    # 同 Ein/Li₂：func 系数已折进 rational，power 保留自变量 q，不翻转比较符。
+    if (leaf.kind == "func" and leaf.type_name == "si_q"
+            and comparison == "<"):
+        req = {"type": "si_q_upper", "power": leaf.arg,
+               "comparison": "<", "rational": rational}
+        if not note:
+            note = "Si 上界：走 1/x 正弦上界核（qx−sin(qx)）"
+        return SubGoal(request=req, note=note, intermediate=intermediate)
+
     return SubGoal(request=leaf.to_request(comparison, rational),
                    note=note, intermediate=intermediate)
 
