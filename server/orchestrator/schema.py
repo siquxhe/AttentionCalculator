@@ -222,7 +222,7 @@ TYPE_DESCRIPTIONS: dict[str, str] = {
     "gamma": "欧拉常数 γ（1/ln x + 1/(1−x) 奇性核；矩闭式，多阶包络 ln 残留链式界已接入）与有理数比较",
     "golden": "黄金分割率 φ=(1+√5)/2 与有理数比较（√(4+x) 核）",
     "lemniscate": "双纽线周率 ϖ=2.622… 与有理数比较（1/√(1−x⁴) Beta 核，下界型）",
-    "pi_over_varpi": "π/ϖ 双基准辅助核（residue 1/2 矩），π/ϖ>π/r 等价 ϖ<r，补 ϖ 上界",
+    "pi_over_varpi": "π/ϖ 双基准辅助核（residue 1/2 矩），π/ϖ>π/r 等价 ϖ<r，补 ϖ 上界；闭式引导可直出 ϖ<2.63（m=125）等高 m 紧界，右端支持小数",
 }
 
 # 工具参数 JSON Schema（function-calling 风格）

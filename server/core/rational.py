@@ -2,21 +2,24 @@
 
 from __future__ import annotations
 
+from fractions import Fraction
+
 import sympy as sp
 
 
 def parse_rational(text: str) -> sp.Rational:
-    """把 "3"、"22/7"、"-1/2" 解析为 sp.Rational。非法格式抛 ValueError。"""
+    """把 "3"、"22/7"、"-1/2"、"2.63"、"1e-3" 解析为 sp.Rational。
+
+    小数与指数写法先经 ``Fraction`` 精确转成分数（不经过二进制浮点），
+    非法格式（含分母为 0）抛 ValueError。
+    """
     if text is None:
         raise ValueError("有理数为空")
     s = str(text).strip()
     if not s:
         raise ValueError("有理数为空")
-    if "/" in s:
-        num, den = s.split("/", 1)
-        num = num.strip()
-        den = den.strip()
-        if not den or int(den) == 0:
-            raise ValueError(f"分母非法: {s}")
-        return sp.Rational(int(num), int(den))
-    return sp.Rational(int(s))
+    try:
+        f = Fraction(s)
+    except (ValueError, ZeroDivisionError):
+        raise ValueError(f"有理数格式非法: {s}")
+    return sp.Rational(f.numerator, f.denominator)

@@ -18,7 +18,8 @@ from core.latex import (common_denom, extract_gcd, frac, poly_latex,
                         wrap_poly)
 from core.nonnegative import check_linear
 from core.solver import TypeSpec
-from core.integrals.lemniscate import (VARPI, make_lemniscate_assistant,
+from core.integrals.lemniscate import (VARPI, dual_upper_certificate,
+                                       make_lemniscate_assistant,
                                        make_lemniscate_dual_assistant)
 
 
@@ -127,6 +128,28 @@ def _dual_integrand(x, m: int, n: int, coeffs: dict, q: sp.Rational,
             * (a + b * x ** 3) / sp.sqrt(1 - x ** 4))
 
 
+# 闭式引导直出的 m 上限（独立于暴力搜索 max_order=20）。n=0 时最小可证上界
+# r_min(m)=2 R2(m−1)/R1(m) 随 m 约 1/m 收敛到 ϖ：m=20→2.672、m=27→2.66、
+# m=36→2.65、m=125→2.63、m≈335→2.625。闭式矩现场计算，m=500 的有理系数仍仅
+# 数百位，秒级出证；再紧的界（如 2.6225）需 m≫500，超出本引导上限，回退搜索。
+_DUAL_GUIDED_MAX_M = 500
+
+
+def _dual_guided_certificate(spec, q, comparison, r, target, basis, max_order):
+    """π/ϖ 双基准核的闭式引导证书薄封装（仅 ϖ 上界 ``comparison==">"``）。
+
+    闭式构造与最小 m 搜索在矩助手 ``dual_upper_certificate`` 内完成；ϖ 下界
+    （``"<"``）由 lemniscate 单核承担，此处返回 None 回退通用搜索。
+    """
+    if comparison != ">":
+        return None
+    cert = dual_upper_certificate(r, _DUAL_GUIDED_MAX_M)
+    if cert is None:
+        return None
+    m, a, b = cert
+    return m, 0, 1, (a, b)
+
+
 pi_over_varpi_spec = TypeSpec(
     name="pi_over_varpi",
     n_vars=2,
@@ -141,4 +164,5 @@ pi_over_varpi_spec = TypeSpec(
     target_latex=_dual_target_latex,
     integral_assistant=make_lemniscate_dual_assistant(),
     max_order=20,
+    guided_certificate=_dual_guided_certificate,
 )

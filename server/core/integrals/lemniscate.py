@@ -158,3 +158,26 @@ def make_lemniscate_dual_assistant():
         return lemniscate_dual_moment(P, x)
 
     return assistant
+
+
+def dual_upper_certificate(r: sp.Rational, max_m: int = 500):
+    """π/ϖ 双基准核 n=0 的闭式引导证书：返回 ``(m, a, b)`` 或 ``None``。
+
+    n=0 模板下 a 块矩为 ``(π/ϖ)·(1/2)R2(m−1)``、b 块矩为 ``π·(1/4)R1(m)``。
+    取 ``a=2/R2(m−1)``、``b=−4/(r·R1(m))`` 使积分恰为 ``π/ϖ−π/r``；非负条件
+    ``a+b≥0`` 等价 ``r≥2R2(m−1)/R1(m)=r_min(m)``。取满足该式的最小 m（精确有理
+    比较，不做浮点判定）。``r_min(m)`` 随 m 约 1/m 从上方收敛到 ϖ，故对任意
+    ``r>ϖ`` 存在有限 m；超过 ``max_m`` 仍不满足则返回 None（交由暴力搜索/如实报错）。
+
+    数值锚点（2026-12-12 精确扫描）：m=13→2.7、m=20→2.672、m=27→2.66、
+    m=36→2.65、m=125→2.63、m≈335→2.625。
+    """
+    m = 1
+    while m <= max_m:
+        r_min = 2 * _R2(m - 1) / _R1(m)
+        if r >= r_min:
+            a = sp.Rational(2) / _R2(m - 1)
+            b = -sp.Rational(4) / (r * _R1(m))
+            return m, a, b
+        m += 1
+    return None

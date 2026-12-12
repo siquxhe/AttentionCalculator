@@ -80,7 +80,7 @@ catalan, pi_n, psi13, pow_q, gamma, golden, lemniscate, pi_over_varpi
 |  | `golden` | 黄金分割率 φ=(1+√5)/2（`√(4+x)` 核）；常数型 |
 |  | `psi13` | 三对数 ψ′(1/3)（`ln(1/x)/(1+x+x²)` 核，辅助基准 π²）；常数型 |
 |  | `lemniscate` | 双纽线周率 ϖ=2.622…（`1/√(1−x⁴)` Beta 核，下界型）；`power`=系数 |
-|  | `pi_over_varpi` | π/ϖ 双基准辅助核（residue 1/2 矩），补 ϖ 上界；`power`=`"1"` |
+|  | `pi_over_varpi` | π/ϖ 双基准辅助核（residue 1/2 矩），补 ϖ 上界；`power`=`"1"`。闭式引导直出高 m 紧界（`ϖ<2.63` m=125、`ϖ<2.625` m=335，秒级，不受搜索 `max_order=20` 限制，引导上限 500）；右端支持小数（`2.63`→`263/100`） |
 |  | `pow_q` | 有理幂 q1^{q2}（q1>1、q2>0，双参数）；`power`=q1，`power2`=q2 |
 
 > 各类型逐条中文说明另见 `server/orchestrator/schema.py::TYPE_DESCRIPTIONS`；架构与已接入清单见 `server/README.md`。
@@ -144,7 +144,7 @@ artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi
 
 | 旧 `type` | 本地路由 |
 | --- | --- |
-| `varpi` | 经 `orchestrator.parser.parse_text` 归一化：`varpi > r`（ϖ 下界）走 `lemniscate`；`varpi < r`（ϖ 上界）自动改发 `pi_over_varpi` 并把方向转为 `>`，由该核 `_dual_target` 换算为 π/ϖ−π/r（等价 ϖ<r）；支持任意正有理系数，`c·ϖ ? r` 先归约为 `ϖ ? r/c`（`power` 归 1、右端除以 c）再选核（如 `--power 2 --comparison < --rational 6` 即 `2ϖ<6` ⇔ `ϖ<3`） |
+| `varpi` | 经 `orchestrator.parser.parse_text` 归一化：`varpi > r`（ϖ 下界）走 `lemniscate`；`varpi < r`（ϖ 上界）自动改发 `pi_over_varpi` 并把方向转为 `>`，由该核 `_dual_target` 换算为 π/ϖ−π/r（等价 ϖ<r）；支持任意正有理系数，`c·ϖ ? r` 先归约为 `ϖ ? r/c`（`power` 归 1、右端除以 c）再选核（如 `--power 2 --comparison < --rational 6` 即 `2ϖ<6` ⇔ `ϖ<3`）；右端接受小数（`--rational 2.63` 精确转 `263/100`），紧上界经闭式引导直出（`ϖ<2.63` m=125，秒级） |
 | `sin_q_degree` / `cos_q_degree` | 客户端把 `power=d` 转成 `q=Fraction(d)/180`，分别调 `sin_pi_q` / `cos_pi_q`（30°→q=1/6，40°→q=2/9） |
 | `gauss`（G=ϖ/π） | 无独立基本型；`decompose_inequality` 识别为 `ratio` 叶子，`execute_plan` 拆成 ϖ、π 两条子目标；紧界（如 `G>4/5`）由 `pair_search` 候选界换界重试并把阶数提升到 12 |
 
@@ -181,7 +181,7 @@ artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi
 
 | 工具 | 参数 | 返回 |
 | --- | --- | --- |
-| `solve_basic_inequality` | `type, power, comparison, rational, power2=None, target=None, max_order=6` | 单条求解结果 dict（见 5.1）；`target` 为链式子目标内部多基准目标，通常由 `execute_plan` 传入；`max_order` 为幂次搜索上限 |
+| `solve_basic_inequality` | `type, power, comparison, rational, power2=None, target=None, max_order=6` | 单条求解结果 dict（见 5.1）；`target` 为链式子目标内部多基准目标，通常由 `execute_plan` 传入；`max_order` 为幂次暴力搜索上限（`pi_over_varpi` 的闭式引导证书不受此限，可直出 m≤500 的高 m 紧上界，候选仍过非负+等式校验） |
 | `list_supported_types` | 无 | `{"supported": [{"type": str, "description": str}, …]}`（108 项，含中文说明） |
 | `decompose_inequality` | `expression: str` | `Plan.to_dict()`（见 2.4） |
 | `execute_plan` | `goals: list[dict], plan: dict \| None = None, max_order=6` | 见 5.4；pair/ratio 候选界重试时返回 `pair_retry` |

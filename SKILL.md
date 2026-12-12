@@ -104,7 +104,7 @@ catalan, pi_n, psi13, pow_q, gamma, golden, lemniscate, pi_over_varpi
 
 | 旧 `type` | 本地路由 |
 | --- | --- |
-| `varpi`（双纽线周率 ϖ） | 经 `parse_text` 归一化：`>` 走 `lemniscate`（ϖ 下界核，证 ϖ>r）；`<`（ϖ 上界）自动改发 `pi_over_varpi` 并把方向转为 `>`，由该核 `_dual_target` 换算成 π/ϖ−π/r（等价 ϖ<r）；支持任意正有理系数，`c·ϖ ? r` 先归约为 `ϖ ? r/c`（`power` 归 1、右端除以 c）再按方向选核（如 `2ϖ<6` ⇔ `ϖ<3`），显式 `π/ϖ > π/r` 比值文本由 `decompose._pi_over_varpi_plan` 约去 π 后直接归到同一对核 |
+| `varpi`（双纽线周率 ϖ） | 经 `parse_text` 归一化：`>` 走 `lemniscate`（ϖ 下界核，证 ϖ>r）；`<`（ϖ 上界）自动改发 `pi_over_varpi` 并把方向转为 `>`，由该核 `_dual_target` 换算成 π/ϖ−π/r（等价 ϖ<r）；支持任意正有理系数，`c·ϖ ? r` 先归约为 `ϖ ? r/c`（`power` 归 1、右端除以 c）再按方向选核（如 `2ϖ<6` ⇔ `ϖ<3`），显式 `π/ϖ > π/r` 比值文本由 `decompose._pi_over_varpi_plan` 约去 π 后直接归到同一对核；右端接受小数（`ϖ<2.63`/`--rational 2.63` 精确转分数），紧上界由闭式引导直出（`ϖ<2.63` m=125、`ϖ<2.625` m=335，秒级，不受搜索 `max_order=20` 限制，候选仍过非负+等式校验） |
 | `sin_q_degree` / `cos_q_degree` | `q = Fraction(power)/180`，转 `sin_pi_q` / `cos_pi_q`（30°→q=`1/6`，40°→q=`2/9`） |
 | `gauss`（高斯常数 G = ϖ/π） | 无独立基本型；`decompose` 识别为 ratio 叶子，`execute_plan` 拆 ϖ、π 两条子目标；紧界（如 `G>4/5`）由 `pair_search` 候选界重试并提升 order 到 12 |
 

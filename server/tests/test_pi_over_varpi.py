@@ -18,7 +18,7 @@ sys.path.insert(0, str(SERVER_DIR))
 
 from core.rational import parse_rational
 from core.solver import solve_request
-from core.integrals.lemniscate import VARPI
+from core.integrals.lemniscate import VARPI, dual_upper_certificate
 from specs.registry import REGISTRY
 
 
@@ -208,6 +208,100 @@ def test_explicit_pi_over_varpi_ratio_text() -> None:
     print("[OK] π/ϖ 拦截不误伤 ϖ/π(G) 与纯有理右端比值")
 
 
+def test_guided_tight_upper_bounds() -> None:
+    """闭式引导直出：高 m 紧上界不经 O(m·n) 暴力搜索，仍逐案严格校验。
+
+    暴力搜索硬顶 spec.max_order=20（只能到约 ϖ<2.672）；闭式引导钩子按
+    r_min(m)=2R2(m−1)/R1(m) 精确取最小 m，可在秒级出 ϖ<2.63（m=125）等紧界。
+    所有返回证书仍由求解器做非负 + 严格等式校验，这里再独立复核一遍。
+    """
+    # 1) 闭式构造的精确越界 m（与浮点扫描一致，但这里是精确有理比较）。
+    assert dual_upper_certificate(sp.Rational("334/125"))[0] == 20   # 2.672
+    assert dual_upper_certificate(sp.Rational("263/100"))[0] == 125  # 2.63
+    assert dual_upper_certificate(sp.Rational("21/8"))[0] == 335     # 2.625
+    # 2.62 < ϖ（2.62205755…）不是真上界：引导上限内无 m 满足，不得构造证书。
+    assert dual_upper_certificate(sp.Rational("262/100")) is None
+    print("[OK] 闭式引导最小 m：2.672→20、2.63→125、2.625→335；假上界 2.62 拒绝")
+
+    # 2) 钩子只服务 ϖ 上界（comparison==">"）；下界 "<" 回退 lemniscate 单核。
+    spec = REGISTRY["pi_over_varpi"]
+    assert spec.guided_certificate is not None
+    assert spec.guided_certificate(
+        spec, sp.Rational(1), "<", sp.Rational("3"), None, [], 20) is None
+    print("[OK] 引导钩子方向门控：仅 '>' 上界，'<' 回退通用搜索")
+
+    # 3) 端到端：即使调用方仍传 max_order=20，ϖ<2.63 也由引导直出 m=125。
+    for rational, expect_m in (("334/125", 20), ("263/100", 125)):
+        res = solve_request(REGISTRY, "pi_over_varpi", "1", ">", rational,
+                             max_order=20, timeout=180.0)
+        assert res["success"], f"{rational}: {res}"
+        params = res["parameters"]
+        assert params["m"] == expect_m and params["n"] == 0, (rational, params)
+
+        q = parse_rational("1")
+        r = parse_rational(rational)
+        target = spec.target(q, ">", r)
+        coeffs = _coeffs(params)
+        x = sp.symbols("x")
+        integrand = spec.integrand(x, params["m"], params["n"], coeffs, q)
+        integral = spec.integral_assistant(x, integrand, 0, 1, q, None, 1)
+        assert integral is not None
+        assert sp.simplify(sp.expand(integral - target)) == 0, rational
+        assert abs(float(sp.N(integral - target, 30))) < 1e-18, rational
+        assert spec.nonnegative(coeffs), rational
+        assert r"\sqrt{1-x^{4}}" in res["equation"]
+        print(f"[OK] 引导端到端 ϖ<{rational}（m={expect_m}）等式/非负/渲染均通过")
+
+
+def test_decimal_rational_input() -> None:
+    """小数右端/系数精确转分数：ϖ<2.63 等自然语言与 CLI 小数写法可用。
+
+    小数经 Fraction 精确归一（不经过二进制浮点），parser 规范化为分数字符串后
+    再走同一套引导证书；非法有理数仍报错。
+    """
+    from core.rational import parse_rational
+    from orchestrator.parser import parse_text, ParseError
+    from orchestrator.agent import handle_text
+
+    assert parse_rational("2.63") == sp.Rational(263, 100)
+    assert parse_rational("0.5") == sp.Rational(1, 2)
+    assert parse_rational("1e-3") == sp.Rational(1, 1000)
+    assert parse_rational("3.0") == sp.Rational(3)
+    for bad in ("abc", "1/0", ""):
+        try:
+            parse_rational(bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"非法有理数未拒绝: {bad!r}")
+
+    # parser：小数右端规范化为精确分数，方向/选核不变。
+    for text in ("ϖ < 2.63", "ϖ<2.63", "varpi < 2.63", "2.63 > ϖ"):
+        d = parse_text(text).to_dict()
+        assert d["type"] == "pi_over_varpi" and d["comparison"] == ">", (text, d)
+        assert d["rational"] == "263/100", (text, d["rational"])
+
+    # 小数系数 + 小数右端：0.5ϖ < 1.315 ⇔ ϖ < 2.63。
+    d = parse_text("0.5ϖ < 1.315").to_dict()
+    assert (d["type"], d["power"], d["comparison"], d["rational"]) == (
+        "pi_over_varpi", "1", ">", "263/100"), d
+
+    # 端到端自然语言出证（引导 m=125）。
+    for text in ("ϖ < 2.63", "0.5ϖ < 1.315"):
+        res = handle_text(text)
+        assert res.get("success") and res.get("type") == "pi_over_varpi", (text, res)
+        assert res["parameters"]["m"] == 125, (text, res["parameters"])
+
+    # 非法小数/结构仍由 parser 拒绝（不静默当成基本型）。
+    try:
+        parse_text("ϖ < 2.63.1")
+    except ParseError:
+        pass
+    else:
+        raise AssertionError("畸形小数未被拒绝")
+    print("[OK] 小数/指数有理数精确解析、parser 规范化与 ϖ<2.63 端到端")
+
+
 def main() -> int:
     for rational, expect_m, label in CASES:
         run_case(rational, expect_m, label)
@@ -217,6 +311,8 @@ def main() -> int:
     test_coefficient_varpi_routing()
     test_remote_client_varpi_coefficient()
     test_explicit_pi_over_varpi_ratio_text()
+    test_guided_tight_upper_bounds()
+    test_decimal_rational_input()
     print("\nπ/ϖ 双基准 ϖ 上界核用例全部通过。")
     return 0
 

@@ -62,6 +62,11 @@ class TypeSpec:
     integral_assistant: Callable | None = None
     """闭式积分助手：``(x, expr, lo, hi, q, q2, s) -> Expr | None``；
     返回不含 ``Integral`` 的闭式表达式，返回 ``None`` 回退 sympy 通用积分。"""
+    guided_certificate: Callable | None = None
+    """闭式引导直出证书钩子：``(spec, q, comparison, r, target, basis, max_order)
+    -> (m, n, s, coeff_values) | None``。暴力 m/n 搜索前先尝试；返回的候选仍须通过
+    与搜索完全相同的非负 + 严格等式校验，不过则回退常规搜索。用于闭式矩可直接构造
+    系数、但暴力搜索随 m 二次膨胀的核（如 π/ϖ 双基准核的高 m 紧上界）。"""
 
 
 # 积分闭式缓存：同一 (类型, m, n, q, s, 系数形态) 不重复符号积分
@@ -194,6 +199,30 @@ def _build_target(spec: TypeSpec, q: sp.Rational, comparison: str,
     return C - r if comparison == ">" else r - C
 
 
+def _validate_guided(spec: TypeSpec, m: int, n: int, s: int, coeffs: dict,
+                      comparison: str, q: sp.Rational, r: sp.Rational,
+                      power: str | None, rational: str | None,
+                      q2: sp.Rational | None, target: sp.Expr) -> dict | None:
+    """校验闭式引导候选：用构造好的系数直接积分一次，过非负 + 严格等式后渲染。
+
+    把关与暴力搜索循环内一致（未求值积分跳过、``spec.nonnegative``、
+    ``simplify(I_full - target) == 0``）；任何一关不过都返回 ``None``，由调用方
+    回退常规 m/n 搜索，绝不返回未通过校验的证书。
+    """
+    try:
+        I_full = _cached_integral(spec, m, n, q, s, "guided", coeffs, q2)
+    except Exception:
+        return None
+    if I_full.has(sp.Integral):
+        return None
+    if not spec.nonnegative(coeffs):
+        return None
+    if sp.simplify(I_full - target) != 0:
+        return None
+    return _render(spec, m, n, s, coeffs, comparison, q, r,
+                   power, rational, q2)
+
+
 def _solve_one(spec: TypeSpec, power: str, comparison: str,
                rational: str, max_order: int = 6, timeout: float = 20.0,
                q2: sp.Rational | None = None,
@@ -233,6 +262,28 @@ def _solve_one(spec: TypeSpec, power: str, comparison: str,
 
     syms = sp.symbols("a b c d e f g h i j k l m n o p")[:spec.n_vars]
     tgt_coef, tgt_const = _decompose(target, basis)
+
+    # 闭式引导直出：部分核可由闭式矩直接构造最优 (m,n,系数)，免去 O(m·n) 暴力
+    # 搜索（π/ϖ 双基准核的高 m 紧上界即此类）。候选仍经 _validate_guided 做与
+    # 搜索完全相同的非负 + 严格等式校验；失败则原样落入下方搜索，不改变既有结果。
+    if spec.guided_certificate is not None:
+        try:
+            cand = spec.guided_certificate(
+                spec, q, comparison, r, target, basis, max_order)
+        except Exception:
+            cand = None
+        if cand is not None:
+            gm, gn, gs, gvals = cand
+            gcoeffs: dict = {}
+            for i, v in enumerate(syms):
+                val = gvals[i]
+                gcoeffs[v] = (sp.Rational(val)
+                              if getattr(val, "is_rational", False) else val)
+            rendered = _validate_guided(
+                spec, gm, gn, gs, gcoeffs, comparison, q, r,
+                power, rational, q2, target)
+            if rendered is not None:
+                return rendered
 
     eff_timeout = spec.search_timeout if spec.search_timeout is not None else timeout
     deadline = time.monotonic() + eff_timeout

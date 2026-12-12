@@ -20,7 +20,9 @@ class ParseError(Exception):
         self.message = message
 
 
-_RATIONAL = r"\d+(?:/\d+)?"
+# 基本型右端/系数允许：整数（3）、小数（2.63、0.5）、整数分数（27/10）。
+# 小数在解析后立即经 Fraction 规范化为精确分数字符串，下游一律走有理运算。
+_RATIONAL = r"(?:\d+(?:\.\d+)?|\d+/\d+)"
 _FILLERS = ["试证明", "证明", "求证", "试证", "注意到", "证一下", "请", "试"]
 
 
@@ -100,6 +102,12 @@ def parse_text(text: str) -> ParsedRequest:
 
     rm = re.fullmatch(_RATIONAL, rational_side)
     if not rm:
+        raise ParseError(f"右端有理数格式非法: {rational_side}")
+    # 小数/分数统一规范化为精确分数字符串（"2.63"→"263/100"、"3.0"→"3"），
+    # 避免下游 parse_rational 与系数归一化各自处理浮点写法。
+    try:
+        rational_side = str(Fraction(rational_side))
+    except (ValueError, ZeroDivisionError):
         raise ParseError(f"右端有理数格式非法: {rational_side}")
 
     req_type = CONSTANT_ALIASES[constant]
