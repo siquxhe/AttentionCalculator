@@ -130,7 +130,7 @@ analytic     # true 表示包络矩解析中间步，不交积分求解
 
 ### 2.5 旧 29 类词表 → 本地 108 类兼容映射
 
-`scripts/remote_client.py` 接受上游旧客户端的全部 29 个 `type` 并在进程内路由到本地核心；结构化 `type`（`REQUEST_SCHEMA`）仍只认 108 个规范键。覆盖审计（2026-12-12，机器核对 `SUPPORTED_TYPES`=108 与旧 29 类清单）结论：旧 29 类的标准请求（裸常数 `power=1`）在本地核心上**全部可解**，其中 25 个为同名精确键，4 个为别名；唯一参数级限制是带非 1 系数的 `varpi` 比较（如 `2ϖ<5`）暂不支持，兼容客户端返回 `unsupported_type` 而非误路由。
+`scripts/remote_client.py` 接受上游旧客户端的全部 29 个 `type` 并在进程内路由到本地核心；结构化 `type`（`REQUEST_SCHEMA`）仍只认 108 个规范键。覆盖审计（2026-12-12，机器核对 `SUPPORTED_TYPES`=108 与旧 29 类清单）结论：旧 29 类的标准请求（裸常数 `power=1`）在本地核心上**全部可解**，其中 25 个为同名精确键，4 个为别名；带非 1 系数的 `varpi` 比较（如 `2ϖ<6` ⇔ `ϖ<3`）也已在 parser 统一归一化（`c·ϖ ? r` ⇔ `ϖ ? r/c`，`power` 归 1、右端除以 c），不再返回 `unsupported_type`。
 
 **25 个同名直连键**（旧键即本地规范键，参数语义不变）：
 
@@ -144,7 +144,7 @@ artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi
 
 | 旧 `type` | 本地路由 |
 | --- | --- |
-| `varpi` | 经 `orchestrator.parser.parse_text` 归一化：`varpi > r`（ϖ 下界）走 `lemniscate`；`varpi < r`（ϖ 上界）自动改发 `pi_over_varpi` 并把方向转为 `>`，由该核 `_dual_target` 换算为 π/ϖ−π/r（等价 ϖ<r）；仅支持裸 ϖ（`power=1`），带非 1 系数的 ϖ 比较客户端明确报 `unsupported_type` |
+| `varpi` | 经 `orchestrator.parser.parse_text` 归一化：`varpi > r`（ϖ 下界）走 `lemniscate`；`varpi < r`（ϖ 上界）自动改发 `pi_over_varpi` 并把方向转为 `>`，由该核 `_dual_target` 换算为 π/ϖ−π/r（等价 ϖ<r）；支持任意正有理系数，`c·ϖ ? r` 先归约为 `ϖ ? r/c`（`power` 归 1、右端除以 c）再选核（如 `--power 2 --comparison < --rational 6` 即 `2ϖ<6` ⇔ `ϖ<3`） |
 | `sin_q_degree` / `cos_q_degree` | 客户端把 `power=d` 转成 `q=Fraction(d)/180`，分别调 `sin_pi_q` / `cos_pi_q`（30°→q=1/6，40°→q=2/9） |
 | `gauss`（G=ϖ/π） | 无独立基本型；`decompose_inequality` 识别为 `ratio` 叶子，`execute_plan` 拆成 ϖ、π 两条子目标；紧界（如 `G>4/5`）由 `pair_search` 候选界换界重试并把阶数提升到 12 |
 
@@ -225,6 +225,7 @@ python server/cli.py --type e --power 9 --comparison "<" --rational 25 --max-ord
 ```text
 python scripts/remote_client.py --type pi --power 1 --comparison ">" --rational 3
 python scripts/remote_client.py --type varpi --power 1 --comparison "<" --rational 3
+python scripts/remote_client.py --type varpi --power 2 --comparison "<" --rational 6   # 2ϖ<6 ⇔ ϖ<3
 python scripts/remote_client.py --type sin_q_degree --power 30 --comparison "<" --rational 1
 python scripts/remote_client.py --type gauss --power 1 --comparison ">" --rational 4/5
 ```
@@ -353,7 +354,7 @@ gamma, golden, catalan, zeta3, e_pi, varpi, gauss
 覆盖审计结论（机器核对 `SUPPORTED_TYPES`=108 与上述 29 项）：
 
 - **25 个同名精确键**：`pi, e, pi_n, e_q, ln_q, ln_q_square, sin_q, cos_q, tan_q, cot_q, sin_pi_q, cos_pi_q, arctan_q, arccot_q, sinh_q, cosh_q, tanh_q, coth_q, artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi`，在本地注册表中直接存在，`remote_client.py` 透传。
-- **4 个别名**：`sin_q_degree` / `cos_q_degree`（度数→`sin_pi_q` / `cos_pi_q`，`q=d/180`）、`varpi`（`>`→`lemniscate`，`<`→`pi_over_varpi` 并转方向）、`gauss`（`decompose` ratio + `execute_plan` 双目标），路由见 2.5。
+- **4 个别名**：`sin_q_degree` / `cos_q_degree`（度数→`sin_pi_q` / `cos_pi_q`，`q=d/180`）、`varpi`（`>`→`lemniscate`，`<`→`pi_over_varpi` 并转方向；支持任意正有理系数 `c·ϖ?r ⇔ ϖ?r/c`）、`gauss`（`decompose` ratio + `execute_plan` 双目标），路由见 2.5。显式 `π/ϖ>π/r` 比值文本由 `decompose._pi_over_varpi_plan` 约去 π 后归到同一对核。
 - **请求级缺口已补齐**：`sin_q_degree 30 < 1`（有理主常数欠定系统）与 `gauss 1 > 4/5`（紧中间界）两个旧服务可成功、本地原先失败的请求，分别由 `core/solver.py` 与 `orchestrator/tools.py` 的修复覆盖，并由 `server/tests/test_sin_pi.py::test_standard_angle_rational_constant`、`server/tests/test_lemniscate.py::test_gauss_ratio_tight_lower_execute` 锁定。
 - 线上旧后端实测拒绝的 `arsinh_q`、`arcosh_q`、`zeta5`、`lemniscate`、`pi_over_varpi` 等键，本地 108 类核心均支持；这些不是旧 29 类词表成员，直接用规范键。
 

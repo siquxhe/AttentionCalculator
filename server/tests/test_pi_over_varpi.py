@@ -115,12 +115,108 @@ def test_varpi_upper_routing() -> None:
     print("[OK] ϖ 上界自由文本路由（含 handle_text 端到端）")
 
 
+def test_coefficient_varpi_routing() -> None:
+    """带非 1 系数的 ϖ：c·ϖ ? r ⇔ ϖ ? r/c（c>0），parser 归一化后按方向选核。
+
+    上界 ϖ<r/c 走 pi_over_varpi（comparison 翻为 >、rational=r/c），
+    下界 ϖ>r/c 走 lemniscate；power 统一归 1。
+    """
+    from orchestrator.agent import handle_text
+    from orchestrator.parser import parse_text
+
+    # (文本, 期望 type, power, comparison, rational)
+    cases = [
+        ("2ϖ<6", "pi_over_varpi", "1", ">", "3"),          # ϖ<3
+        ("2ϖ>4", "lemniscate", "1", ">", "2"),             # ϖ>2
+        ("6>2ϖ", "pi_over_varpi", "1", ">", "3"),          # 右侧常数翻转
+        ("2varpi < 6", "pi_over_varpi", "1", ">", "3"),    # 英文别名
+        ("3/2 varpi < 9/2", "pi_over_varpi", "1", ">", "3"),  # 分数系数
+        ("2ϖ < 27/5", "pi_over_varpi", "1", ">", "27/10"),  # 右端除以 2
+        # 裸 ϖ（c=1）回归，口径不得漂移
+        ("ϖ<3", "pi_over_varpi", "1", ">", "3"),
+        ("ϖ>2", "lemniscate", "1", ">", "2"),
+    ]
+    for text, t, p, op, r in cases:
+        d = parse_text(text).to_dict()
+        assert (d["type"], d["power"], d["comparison"], d["rational"]) == (t, p, op, r), (text, d)
+    print("[OK] 带系数 ϖ 的 parser 归一化与选核（含分数系数/右侧翻转/裸 ϖ 回归）")
+
+    # handle_text 端到端：2ϖ<6 ⇔ ϖ<3（m=3）；2ϖ>4 ⇔ ϖ>2（m=2）。
+    res = handle_text("2ϖ<6")
+    assert res.get("success") and res.get("type") == "pi_over_varpi", res
+    assert res["parameters"]["m"] == 3, res
+    res2 = handle_text("2ϖ>4")
+    assert res2.get("success") and res2.get("type") == "lemniscate", res2
+    assert res2["parameters"]["m"] == 2, res2
+    print("[OK] 带系数 ϖ handle_text 端到端出证（上界/下界各一）")
+
+
+def test_remote_client_varpi_coefficient() -> None:
+    """scripts/remote_client.py 旧 varpi 键不再拒绝非 1 系数，透传 parser 归一化。"""
+    scripts_dir = SERVER_DIR.parent / "scripts"
+    sys.path.insert(0, str(scripts_dir))
+    import remote_client as rc
+
+    out = rc._solve_varpi("2", "<", "6", 20)
+    assert out["success"] and out["type"] == "pi_over_varpi", out
+    assert out["comparison"] == ">" and out["parameters"]["m"] == 3, out
+    out2 = rc._solve_varpi("2", ">", "4", 20)
+    assert out2["success"] and out2["type"] == "lemniscate", out2
+    assert out2["comparison"] == ">" and out2["parameters"]["m"] == 2, out2
+    print("[OK] remote_client 带系数 varpi 透传 parser 归一化并出证")
+
+
+def test_explicit_pi_over_varpi_ratio_text() -> None:
+    """显式 ``π/ϖ ? π/r`` 比值文本：约去 π 归到 ϖ 上/下界核，不再递延。
+
+    代数：(a/b)·π/ϖ ? c·π ⇔ ϖ ? a/(bc)；``>`` 走 pi_over_varpi（ϖ<r），
+    ``<`` 走 lemniscate（ϖ>r）。ϖ/π（G）与纯有理右端不得被本拦截器吞掉。
+    """
+    from orchestrator.agent import handle_text
+    from orchestrator.decompose import decompose
+
+    # (文本, 期望 type, comparison, rational)
+    cases = [
+        ("π/ϖ > π/3", "pi_over_varpi", ">", "3"),
+        ("π/ϖ < π/2", "lemniscate", ">", "2"),
+        ("π/3 < π/ϖ", "pi_over_varpi", ">", "3"),      # 右端比值，方向翻转
+        ("π/ϖ > π·1/3", "pi_over_varpi", ">", "3"),
+        ("2π/ϖ > π/3", "pi_over_varpi", ">", "6"),      # a=2,b=1,c=1/3 -> r=6
+        ("π/ϖ > π/(27/10)", "pi_over_varpi", ">", "27/10"),
+    ]
+    for text, t, op, r in cases:
+        plan = decompose(text, REGISTRY)
+        assert plan.status == "basic" and plan.kind == "basic", (text, plan.status, plan.kind)
+        req = plan.sub_goals[0].request
+        assert (req["type"], req["comparison"], req["rational"]) == (t, op, r), (text, req)
+    print("[OK] 显式 π/ϖ 比值文本路由（含方向翻转/系数/π·1/r）")
+
+    # handle_text 端到端出证：上界 ϖ<3（m=3）、下界 ϖ>2（m=2）。
+    res = handle_text("π/ϖ > π/3")
+    assert res.get("success") and res.get("type") == "pi_over_varpi", res
+    assert res["parameters"]["m"] == 3, res
+    res2 = handle_text("π/ϖ < π/2")
+    assert res2.get("success") and res2.get("type") == "lemniscate", res2
+    assert res2["parameters"]["m"] == 2, res2
+    print("[OK] 显式 π/ϖ 比值文本 handle_text 端到端出证")
+
+    # 回归：ϖ/π（G）仍是 ratio pair；纯有理右端 π/ϖ<1 不被拦截。
+    for text in ("ϖ/π < 1", "G > 4/5", "π/ϖ < 1"):
+        plan = decompose(text, REGISTRY)
+        assert plan.kind == "ratio" and plan.status == "decomposed", (
+            text, plan.status, plan.kind)
+    print("[OK] π/ϖ 拦截不误伤 ϖ/π(G) 与纯有理右端比值")
+
+
 def main() -> int:
     for rational, expect_m, label in CASES:
         run_case(rational, expect_m, label)
     test_target_equivalence()
     test_registry_schema()
     test_varpi_upper_routing()
+    test_coefficient_varpi_routing()
+    test_remote_client_varpi_coefficient()
+    test_explicit_pi_over_varpi_ratio_text()
     print("\nπ/ϖ 双基准 ϖ 上界核用例全部通过。")
     return 0
 

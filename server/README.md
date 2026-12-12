@@ -223,7 +223,7 @@ server/
 
 尚未接入（按施工计划后续推进）：
 
-- `ln_q_square`（(ln q)²）至 `ln_q_fifteenth`（(ln q)¹⁵，n=2…15）与 `golden`（φ）已落地；`lemniscate`（ϖ）下界型与 `pi_over_varpi`（π/ϖ 双基准核，补 ϖ 上界 `ϖ<r`）均已端到端出证，G=ϖ/π 走比值 pair 路由，ϖ 上界子目标已由 `_leaf_request` 改发 `pi_over_varpi`（下界仍 lemniscate），根式核混合 pair 由 `merge_safe` 守卫跳过单条积分合并、逐条出证后传递，`ϖ/π<1` 端到端通过；Γ 分数等其余特殊常数仍属批次 C；
+- `ln_q_square`（(ln q)²）至 `ln_q_fifteenth`（(ln q)¹⁵，n=2…15）与 `golden`（φ）已落地；`lemniscate`（ϖ）下界型与 `pi_over_varpi`（π/ϖ 双基准核，补 ϖ 上界 `ϖ<r`）均已端到端出证，G=ϖ/π 走比值 pair 路由，ϖ 上界子目标已由 `_leaf_request` 改发 `pi_over_varpi`（下界仍 lemniscate），根式核混合 pair 由 `merge_safe` 守卫跳过单条积分合并、逐条出证后传递，`ϖ/π<1` 端到端通过；2026-12-12 再补带系数 ϖ（`c·ϖ?r ⇔ ϖ?r/c`，parser 归一化、客户端透传）与显式 `π/ϖ>π/r` 比值文本（`decompose._pi_over_varpi_plan` 约去 π 归核）路由，`ϖ/π`（G）仍走 pair；Γ 分数等其余特殊常数仍属批次 C；
 - `gamma`（欧拉常数 γ）多阶包络矩链式界已端到端打通：k=1,2,3 包络矩闭式 + ln(k+1) 残差 ln_q 子目标，
   链式合并出 γ 的有理界（γ>1/2、γ<7/10、γ>4/7、γ<3/5）；更紧界受子目标量级限制；
 - `ln A`（葛莱佘-金可林常数对数）递延：核 `x^n(1−x)^n(a+bx)/((1+x)² ln(1/x))` 结果跨

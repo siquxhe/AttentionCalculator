@@ -104,11 +104,11 @@ catalan, pi_n, psi13, pow_q, gamma, golden, lemniscate, pi_over_varpi
 
 | 旧 `type` | 本地路由 |
 | --- | --- |
-| `varpi`（双纽线周率 ϖ） | 经 `parse_text` 归一化：`>` 走 `lemniscate`（ϖ 下界核，证 ϖ>r）；`<`（ϖ 上界）自动改发 `pi_over_varpi` 并把方向转为 `>`，由该核 `_dual_target` 换算成 π/ϖ−π/r（等价 ϖ<r）；仅支持裸 ϖ（`power=1`），带系数的 ϖ 比较客户端明确报 `unsupported_type` |
+| `varpi`（双纽线周率 ϖ） | 经 `parse_text` 归一化：`>` 走 `lemniscate`（ϖ 下界核，证 ϖ>r）；`<`（ϖ 上界）自动改发 `pi_over_varpi` 并把方向转为 `>`，由该核 `_dual_target` 换算成 π/ϖ−π/r（等价 ϖ<r）；支持任意正有理系数，`c·ϖ ? r` 先归约为 `ϖ ? r/c`（`power` 归 1、右端除以 c）再按方向选核（如 `2ϖ<6` ⇔ `ϖ<3`），显式 `π/ϖ > π/r` 比值文本由 `decompose._pi_over_varpi_plan` 约去 π 后直接归到同一对核 |
 | `sin_q_degree` / `cos_q_degree` | `q = Fraction(power)/180`，转 `sin_pi_q` / `cos_pi_q`（30°→q=`1/6`，40°→q=`2/9`） |
 | `gauss`（高斯常数 G = ϖ/π） | 无独立基本型；`decompose` 识别为 ratio 叶子，`execute_plan` 拆 ϖ、π 两条子目标；紧界（如 `G>4/5`）由 `pair_search` 候选界重试并提升 order 到 12 |
 
-覆盖审计（2026-12-12）：旧 29 类的标准请求（裸常数 `power=1`）在本地 108 类核心上**全部可解**——25 个同名键直连，4 个别名均有本地路由（唯一参数级限制：带非 1 系数的 `varpi` 比较暂不支持，客户端明确报错而非误路由）；其中「标准角有理常数」（如 `sin30°=1/2` 的欠定系统）与「`G>4/5` 紧中间界」两个请求级缺口已分别在 `core/solver.py`（有理基准列折叠 + 自由变量取基本特解 + 严格相等守卫）与 `orchestrator/tools.py`（候选界换界重试）补齐。`arsinh_q`、`arcosh_q`、`zeta5`、`lemniscate`、`pi_over_varpi` 等旧后端不支持的键本地亦支持。逐键清单见 `references/API.md` 附录 A。
+覆盖审计（2026-12-12）：旧 29 类的标准请求（裸常数 `power=1`）在本地 108 类核心上**全部可解**——25 个同名键直连，4 个别名均有本地路由（`varpi` 已支持任意正有理系数归一化与显式 `π/ϖ>π/r` 比值文本）；其中「标准角有理常数」（如 `sin30°=1/2` 的欠定系统）与「`G>4/5` 紧中间界」两个请求级缺口已分别在 `core/solver.py`（有理基准列折叠 + 自由变量取基本特解 + 严格相等守卫）与 `orchestrator/tools.py`（候选界换界重试）补齐。`arsinh_q`、`arcosh_q`、`zeta5`、`lemniscate`、`pi_over_varpi` 等旧后端不支持的键本地亦支持。逐键清单见 `references/API.md` 附录 A。
 
 ## Workflow
 

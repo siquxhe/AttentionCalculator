@@ -10,8 +10,10 @@
 兼容旧调用：
 - 108 个规范键（见 ``server/orchestrator/schema.py::SUPPORTED_TYPES``）原样透传；
 - 旧 29 类词表中 4 个非规范名在此归一化到本地路径：
-  * ``varpi``        复用 parser 的 ϖ 归一化（``>`` 走 lemniscate，``<`` 自动改发
-                     pi_over_varpi 双基准上界核）；
+  * ``varpi``        复用 parser 的 ϖ 归一化：``c·ϖ ? r`` 先归约为 ``ϖ ? r/c``
+                     （c>0），``>`` 走 lemniscate，``<`` 自动改发 pi_over_varpi
+                     双基准上界核（如 ``--power 2 --comparison < --rational 6``
+                     即 2ϖ<6 ⇔ ϖ<3）；
   * ``sin_q_degree`` 归约为 ``sin_pi_q``，q = 度数 / 180（30° -> 1/6）；
   * ``cos_q_degree`` 归约为 ``cos_pi_q``，q = 度数 / 180（40° -> 2/9）；
   * ``gauss``        复合比值 G = ϖ/π，走 decompose + execute_plan 逐条出证；
@@ -66,13 +68,9 @@ def _solve_basic(type_name, power, comparison, rational, power2, max_order):
 
 
 def _solve_varpi(power, comparison, rational, max_order):
-    # 复用 parser.parse_text 的 ϖ 别名与上界翻转规则，保证与 agent --text 同口径。
-    if str(power) not in ("1", "1/1"):
-        raise SolverError(
-            "unsupported_type",
-            "本地 ϖ 核当前仅支持裸 ϖ（power=1）；带系数的 ϖ 比较尚未覆盖。",
-        )
-    req = parse_text(f"varpi {comparison} {rational}")
+    # 复用 parser.parse_text 的 ϖ 别名、系数归一化与上界翻转规则，保证与
+    # agent --text 同口径：c·ϖ ? r ⇔ ϖ ? r/c（c>0），上界自动改发 pi_over_varpi。
+    req = parse_text(f"{power} varpi {comparison} {rational}")
     d = req.to_dict()
     return _solve_basic(d["type"], d["power"], d["comparison"], d["rational"],
                         None, max_order)
@@ -177,6 +175,7 @@ def main(argv=None) -> int:
 示例:
   python scripts/remote_client.py --type pi --power 1 --comparison ">" --rational 3
   python scripts/remote_client.py --type varpi --power 1 --comparison "<" --rational 3
+  python scripts/remote_client.py --type varpi --power 2 --comparison "<" --rational 6   # 2ϖ<6 ⇔ ϖ<3
   python scripts/remote_client.py --type sin_q_degree --power 30 --comparison "<" --rational 1
   python scripts/remote_client.py --type gauss --power 1 --comparison "<" --rational 1
   python scripts/remote_client.py --type arsinh_q --power 3/2 --comparison ">" --rational 4/5

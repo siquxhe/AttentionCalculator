@@ -225,6 +225,121 @@ def _varpi_upper_subgoal(lf: Leaf | None, rf: Leaf | None,
         note=f"ϖ < {r} 等价 π/ϖ > π/{r}，走 π/ϖ 双基准上界核")
 
 
+def _rational_side_factor(side: Side):
+    """Side 整体为有理数（有理叶子 / 纯有理乘积 / 有理比值）时返回其有理值，否则 None。"""
+    leaf = side.as_leaf()
+    if leaf is not None:
+        return parse_rational(leaf.arg) if leaf.is_rational() else None
+    if side.op == "product":
+        val = None
+        for part in side.parts:
+            f = _rational_side_factor(part)
+            if f is None:
+                return None
+            val = f if val is None else val * f
+        return val
+    if side.op == "ratio" and len(side.parts) == 2:
+        n = _rational_side_factor(side.parts[0])
+        d = _rational_side_factor(side.parts[1])
+        if n is not None and d is not None and d != 0:
+            return n / d
+    return None
+
+
+def _const_side_factor(side: Side, type_name: str):
+    """Side 整体为 ``k·<type_name>``（常数叶子带系数，或该常数与纯有理因子的乘积）
+    时返回系数 k；同一常数出现多次或含其他非常数结构时返回 None。"""
+    leaf = side.as_leaf()
+    if leaf is not None:
+        return parse_rational(leaf.coefficient) if leaf.type_name == type_name else None
+    if side.op == "product":
+        coef = None
+        found = False
+        for part in side.parts:
+            pf = _const_side_factor(part, type_name)
+            if pf is not None:
+                if found:
+                    return None
+                found, coef = True, pf
+                continue
+            rf = _rational_side_factor(part)
+            if rf is None:
+                return None
+            coef = rf if coef is None else coef * rf
+        return coef if found else None
+    return None
+
+
+def _pi_side_factor(side: Side):
+    """Side 整体为 ``c·π``（π 叶子带系数、π 与有理因子乘积、或 π/r 比值）时返回 c。"""
+    leaf = side.as_leaf()
+    if leaf is not None:
+        return parse_rational(leaf.coefficient) if leaf.type_name == "pi" else None
+    if side.op == "ratio" and len(side.parts) == 2:
+        n = _const_side_factor(side.parts[0], "pi")
+        d = _rational_side_factor(side.parts[1])
+        if n is not None and d is not None and d != 0:
+            return n / d
+        return None
+    if side.op == "product":
+        return _const_side_factor(side, "pi")
+    return None
+
+
+def _pi_over_varpi_ratio(side: Side):
+    """识别 ``a·π / (b·ϖ)`` 比值侧，返回 (a, b)；否则 None。
+
+    严格要求分子为 π、分母为 ϖ；``ϖ/π``（高斯常数 G）不匹配，仍走通用比值 pair。
+    """
+    if side.op != "ratio" or len(side.parts) != 2:
+        return None
+    a = _const_side_factor(side.parts[0], "pi")
+    b = _const_side_factor(side.parts[1], "lemniscate")
+    if a is not None and b is not None and a > 0 and b > 0:
+        return a, b
+    return None
+
+
+def _pi_over_varpi_plan(L: Side, R: Side, op: str, raw: str) -> Plan | None:
+    """显式 ``π/ϖ ? c·π`` 比值文本拦截（含右侧翻转方向）。
+
+    设比值侧为 ``(a/b)·π/ϖ``、另一侧为 ``c·π``（a,b,c>0），两边除以 π 再乘 bϖ：
+    ``a ? b c ϖ``，即 ``ϖ ? a/(bc)``。``>`` 归 pi_over_varpi 上界核（ϖ<r），
+    ``<`` 归 lemniscate 下界核（ϖ>r）。仅当另一侧确实带匹配的 π 因子时拦截；
+    纯有理右端（如 π/ϖ<1）与 ϖ/π（G）仍走通用比值 pair。
+    """
+    lr = _pi_over_varpi_ratio(L)
+    rr = _pi_over_varpi_ratio(R)
+    if lr is not None and _pi_side_factor(R) is not None:
+        a, b = lr
+        c = _pi_side_factor(R)
+        use_op = op
+    elif rr is not None and _pi_side_factor(L) is not None:
+        a, b = rr
+        c = _pi_side_factor(L)
+        use_op = _flip(op)
+    else:
+        return None
+    if c is None or c <= 0 or a <= 0 or b <= 0:
+        return None
+    r = a / (b * c)
+    r_str = str(r)
+    if use_op == ">":
+        req = {"type": "pi_over_varpi", "power": "1",
+               "comparison": ">", "rational": r_str}
+        note = f"π/ϖ 比值文本：约去 π 后等价 ϖ < {r_str}，走 π/ϖ 双基准上界核"
+        inference = (f"π/ϖ ? c·π 交叉约去 π 后等价 ϖ < {r_str}，"
+                     "交 π/ϖ 双基准上界核。")
+    else:
+        req = {"type": "lemniscate", "power": "1",
+               "comparison": ">", "rational": r_str}
+        note = f"π/ϖ 比值文本：约去 π 后等价 ϖ > {r_str}，走 lemniscate 下界核"
+        inference = (f"π/ϖ ? c·π 交叉约去 π 后等价 ϖ > {r_str}，"
+                     "交 lemniscate 下界核。")
+    return Plan(status="basic", kind="basic", raw=raw,
+                sub_goals=[SubGoal(request=req, note=note)], inference=inference)
+
+
 def _deferred(raw: str, reason: str, children: list[dict] | None = None,
               inference: str = "", transform: str | None = None) -> Plan:
     return Plan(status="deferred", kind="deferred", raw=raw, reason=reason,
@@ -1160,6 +1275,11 @@ def decompose(text: str, registry: dict | None = None) -> Plan:
         return Plan(status="basic", kind="basic", raw=text,
                     sub_goals=[varpi_upper],
                     inference=f"ϖ 上界：{text} 等价 π/ϖ > π/r，交 π/ϖ 双基准核。")
+
+    # 显式 π/ϖ 比值文本：π/ϖ ? c·π 约去 π 后归到 ϖ 上/下界核（须在通用比值 pair 前）
+    pi_ratio_plan = _pi_over_varpi_plan(L, R, op, text)
+    if pi_ratio_plan is not None:
+        return pi_ratio_plan
 
     # 基本型：一侧可识别叶子，另一侧有理数
     if lf is not None and _is_basic_leaf(lf) and rf is not None and rf.is_rational():

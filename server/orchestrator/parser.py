@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import re
+from fractions import Fraction
 
 from .schema import CONSTANT_ALIASES, ParsedRequest
 
@@ -105,13 +106,25 @@ def parse_text(text: str) -> ParsedRequest:
     req_power = coeff
     req_comparison = comparison
 
-    # ϖ 上界（ϖ < r，含 r > ϖ 整理后）：下界型 lemniscate 核只能证 ϖ>r，
-    # 改走 π/ϖ 双基准辅助核 pi_over_varpi——π/ϖ > π/r 等价 ϖ < r。
-    # 仅处理裸 ϖ（系数 1）；带系数的 ϖ 比较仍属未支持情形，保持原路由。
-    if req_type == "lemniscate" and coeff == "1" and comparison == "<":
-        req_type = "pi_over_varpi"
-        req_power = "1"
-        req_comparison = ">"
+    # ϖ 比较归一化：c·ϖ ? r（c>0）等价 ϖ ? r/c，系数统一归到有理界一侧、
+    # power 归 1。下界型 lemniscate 核只能证 ϖ>r/c；上界 ϖ<r/c 改走 π/ϖ
+    # 双基准辅助核 pi_over_varpi——π/ϖ > π/(r/c) 等价 ϖ<r/c。裸 ϖ（c=1）
+    # 与旧行为完全一致；带系数（如 2ϖ<6 ⇔ ϖ<3）在此一并覆盖。
+    if req_type == "lemniscate":
+        try:
+            c = Fraction(coeff)
+            r = Fraction(rational_side)
+        except (ValueError, ZeroDivisionError):
+            c = None
+        if c is not None and c > 0 and r > 0:
+            rational_side = str(r / c)
+            req_power = "1"
+            if comparison == "<":
+                req_type = "pi_over_varpi"
+                req_comparison = ">"
+            else:
+                req_type = "lemniscate"
+                req_comparison = ">"
 
     return ParsedRequest(
         type=req_type,
