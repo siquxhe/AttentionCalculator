@@ -62,10 +62,16 @@ def frac(num: str, den: str) -> str:
 
 
 def var_pow(p: int) -> str:
+    # p=0 时 x^0=1，省略以免出现 x^{0} 排版瑕疵（#165）。
+    if p == 0:
+        return ""
     return "x" if p == 1 else f"x^{{{p}}}"
 
 
 def one_minus_pow(p: int) -> str:
+    # n=0 时 (1-x)^0=1，省略以免出现 (1-x)^{0} 排版瑕疵（#165）。
+    if p == 0:
+        return ""
     return "(1-x)" if p == 1 else f"(1-x)^{{{p}}}"
 
 

@@ -365,7 +365,7 @@ gamma, golden, catalan, zeta3, e_pi, varpi, gauss
 
 ## 附录 B：测试与进一步阅读
 
-- 测试：`server/tests/` 下共 **44 个** `test_*.py`（另有辅助模块 `_integral.py`，不计入）。设置 `PYTHONPATH=server` 后运行，例如：
+- 测试：`server/tests/` 下共 **46 个** `test_*.py`（另有辅助模块 `_integral.py`，不计入；#162 增 `test_ln_q_sixteenth.py`、#163 增 `test_gamma_fractional.py`）。设置 `PYTHONPATH=server` 后运行，例如：
 
   ```powershell
   $env:PYTHONPATH='server'

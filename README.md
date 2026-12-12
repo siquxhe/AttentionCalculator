@@ -60,14 +60,14 @@ Attention-Calculator/
 │   ├── orchestrator/         # agent / tools / decompose / schema
 │   ├── core/                 # 求解流水线、非负判定、LaTeX
 │   ├── specs/                # 类型注册表与规格
-│   └── tests/                # 44 个 test_*.py（另有辅助 _integral.py）
+│   └── tests/                # 46 个 test_*.py（另有辅助 _integral.py）
 └── scripts/
     └── remote_client.py      # 旧 29 类词表兼容客户端（进程内调本地核心，无 HTTP）
 ```
 
 ## 测试
 
-`server/tests/` 下共 44 个 `test_*.py`（`_integral.py` 为辅助模块，不计入）。测试为可直接运行的脚本，设置 `PYTHONPATH=server` 后逐个运行：
+`server/tests/` 下共 46 个 `test_*.py`（`_integral.py` 为辅助模块，不计入；#162 增 `test_ln_q_sixteenth.py`、#163 增 `test_gamma_fractional.py`）。测试为可直接运行的脚本，设置 `PYTHONPATH=server` 后逐个运行：
 
 ```powershell
 $env:PYTHONPATH='server'

@@ -28,6 +28,9 @@ def _values(coeffs: dict) -> list:
 
 
 def _one_minus_x4(n: int) -> str:
+    # n=0 时 (1-x⁴)^0=1，省略以免出现 (1-x^{4})^{0} 排版瑕疵（#165）。
+    if n == 0:
+        return ""
     return "(1-x^{4})" if n == 1 else f"(1-x^{{4}})^{{{n}}}"
 
 
@@ -39,7 +42,11 @@ def _render(m: int, n: int, coeffs: dict, q: sp.Rational,
     poly = poly_latex(inner).replace("x", "x^{3}")
     poly_part = "" if poly == "1" else wrap_poly(poly)
 
-    num = f"x^{{{4 * (m - 1)}}}{_one_minus_x4(n)}{poly_part}"
+    # m=1 时 x^{4(m-1)}=x^0=1，省略该因子（#165）；n=0 时 (1-x⁴)^0 亦省略。
+    xp = f"x^{{{4 * (m - 1)}}}" if 4 * (m - 1) > 0 else ""
+    num = f"{xp}{_one_minus_x4(n)}{poly_part}"
+    if not num:
+        num = "1"
     den = (f"{denom}\\sqrt{{1-x^{{4}}}}" if denom > 1
            else "\\sqrt{1-x^{4}}")
     out = frac(num, den)

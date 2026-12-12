@@ -28,6 +28,9 @@ def _values(coeffs: dict) -> list:
 
 
 def _one_minus_x2(p: int) -> str:
+    # p=0 时 (1-x²)^0=1，省略（#165）。
+    if p == 0:
+        return ""
     return "(1-x^{2})" if p == 1 else f"(1-x^{{2}})^{{{p}}}"
 
 

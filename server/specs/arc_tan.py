@@ -60,7 +60,9 @@ def _make(name: str, reciprocal: bool, const_name: str) -> TypeSpec:
         poly = _poly_x2(inner)
         poly_part = "" if poly == "1" else wrap_poly(poly)
         xpart = var_pow(2 * m)
-        onepart = "(1-x^{2})" if n == 1 else f"(1-x^{{2}})^{{{n}}}"
+        # n=0 时 (1-x²)^0=1，省略（#165）。
+        onepart = ("" if n == 0 else
+                   "(1-x^{2})" if n == 1 else f"(1-x^{{2}})^{{{n}}}")
         xx = sp.symbols("x")
         den_expr = 1 + (xx / q) ** 2 if reciprocal else 1 + q ** 2 * xx ** 2
         den_inner = sp.latex(den_expr)

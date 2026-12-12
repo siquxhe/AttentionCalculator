@@ -41,13 +41,17 @@ def nonnegative(coeffs: dict) -> bool:
 
 
 def _sin_pow(p: int) -> str:
+    if p == 0:
+        return ""
     return "\\sin x" if p == 1 else f"\\sin^{{{p}}} x"
 
 
 def render_integrand(m: int, n: int, coeffs: dict, q: sp.Rational,
                      s: int = 1) -> str:
     a, b = _values(coeffs)
-    om = "(1-\\sin x)" if n == 1 else f"(1-\\sin x)^{{{n}}}"
+    # n=0 时 (1−sin x)^0=1，省略（#165）。
+    om = ("" if n == 0 else
+          "(1-\\sin x)" if n == 1 else f"(1-\\sin x)^{{{n}}}")
     nums, denom = common_denom([a, b])
     inner, g = extract_gcd(nums)
     # 一次多项式的变量是 sin x；poly_latex 按 x 出式后整体替换。

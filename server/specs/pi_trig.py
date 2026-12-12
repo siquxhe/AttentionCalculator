@@ -26,6 +26,8 @@ def _values(coeffs: dict) -> list:
 
 
 def _sin_pow(p: int) -> str:
+    if p == 0:
+        return ""
     return "\\sin x" if p == 1 else f"\\sin^{{{p}}} x"
 
 
@@ -44,7 +46,9 @@ def _make(name: str, const_fn, osc_fn, osc_latex, const_name: str,
     def render(m: int, n: int, coeffs: dict, q: sp.Rational,
                s: int = 1) -> str:
         a, b = _values(coeffs)
-        om = "(1-\\sin x)" if n == 1 else f"(1-\\sin x)^{{{n}}}"
+        # n=0 时 (1−sin x)^0=1，省略（#165）。
+        om = ("" if n == 0 else
+              "(1-\\sin x)" if n == 1 else f"(1-\\sin x)^{{{n}}}")
         nums, denom = common_denom([a, b])
         inner, g = extract_gcd(nums)
         poly = poly_latex(inner).replace("x", "\\sin x")
