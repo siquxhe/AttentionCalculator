@@ -36,6 +36,7 @@ from .euler_gamma import gamma_spec
 from .golden import golden_spec
 from .lemniscate import lemniscate_spec, pi_over_varpi_spec
 from .ein import ein_q_spec, ein_q_upper_spec
+from .li2 import li2_q_spec, li2_q_upper_spec
 
 REGISTRY = {
     "pi": pi_spec,
@@ -149,4 +150,6 @@ REGISTRY = {
     "pi_over_varpi": pi_over_varpi_spec,
     "ein_q": ein_q_spec,
     "ein_q_upper": ein_q_upper_spec,
+    "li2_q": li2_q_spec,
+    "li2_q_upper": li2_q_upper_spec,
 }

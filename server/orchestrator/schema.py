@@ -104,6 +104,8 @@ SUPPORTED_TYPES = [
     "pi_over_varpi",
     "ein_q",
     "ein_q_upper",
+    "li2_q",
+    "li2_q_upper",
 ]
 
 # 文本里出现的常数写法 -> 内部类型名（自然语言解析目前仅覆盖 pi/e）
@@ -229,6 +231,8 @@ TYPE_DESCRIPTIONS: dict[str, str] = {
     "pi_over_varpi": "π/ϖ 双基准辅助核（residue 1/2 矩），π/ϖ>π/r 等价 ϖ<r，补 ϖ 上界；闭式引导可直出 ϖ<2.63（m=125）等高 m 紧界，右端支持小数",
     "ein_q": "Ein(q) 指数积分（q>0，∫₀¹(1−e^{−qx})/x dx，下界核）与有理数比较",
     "ein_q_upper": "Ein(q) 上界辅助核（qx−1+e^{−qx}，其 1/x 矩为 q−Ein(q)）；Ein(q)<r 由 decompose 路由到此",
+    "li2_q": "Li₂(q) 二重对数（0<q<1，∫₀¹−ln(1−qx)/x dx，下界核 ln(1/(1−qx))）与有理数比较",
+    "li2_q_upper": "Li₂(q) 上界辅助核（qx/(1−qx)+ln(1−qx)，其 1/x 矩为 −Li₂(q)−ln(1−q)）；Li₂(q)<r 由 decompose 路由到此",
 }
 
 # 工具参数 JSON Schema（function-calling 风格）

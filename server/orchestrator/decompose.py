@@ -177,6 +177,17 @@ def _leaf_request(leaf: Leaf, comparison: str, rational: str,
             note = "Ein 上界：走 1/x 指数上界核（qx−1+e^{−qx}）"
         return SubGoal(request=req, note=note, intermediate=intermediate)
 
+    # Li₂(q) 上界目标 Li₂(q)<r：下界型 li2_q 核只能证 Li₂(q)>r，改发上界核
+    # li2_q_upper（qx/(1−qx)+ln(1−qx)，其 1/x 矩为 −Li₂(q)−ln(1−q)，目标 r−Li₂(q)）。
+    # 同 Ein：func 系数已折进 rational，power 保留自变量 q，不翻转比较符。
+    if (leaf.kind == "func" and leaf.type_name == "li2_q"
+            and comparison == "<"):
+        req = {"type": "li2_q_upper", "power": leaf.arg,
+               "comparison": "<", "rational": rational}
+        if not note:
+            note = "Li₂ 上界：走 1/x 二重对数上界核（qx/(1−qx)+ln(1−qx)）"
+        return SubGoal(request=req, note=note, intermediate=intermediate)
+
     return SubGoal(request=leaf.to_request(comparison, rational),
                    note=note, intermediate=intermediate)
 
