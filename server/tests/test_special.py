@@ -40,7 +40,7 @@ ZETA_ODD = [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29,
             31, 33, 35, 37, 39, 41, 43, 45, 47, 49, 51, 53,
             55, 57, 59, 61, 63, 65, 67, 69, 71, 73, 75, 77,
             79, 81, 83, 85, 87, 89, 91, 93, 95, 97, 99, 101,
-            103, 105, 107, 109, 111, 113, 115, 117, 119, 121, 123, 125]
+            103, 105, 107, 109, 111, 113, 115, 117, 119, 121, 123, 125, 127]
 
 
 def test_registered():
@@ -149,7 +149,7 @@ def test_zeta11_numeric():
 
 
 def test_zeta_high_numeric():
-    """ζ(13)…ζ(125) 核：助手闭式与 mpmath 数值积分对照。"""
+    """ζ(13)…ζ(127) 核：助手闭式与 mpmath 数值积分对照。"""
     mp.mp.dps = 40
     zetas = {13: Z13, 15: Z15, 17: Z17, 19: Z19, 21: Z21,
              23: sp.zeta(23), 25: sp.zeta(25), 27: sp.zeta(27), 29: sp.zeta(29),
@@ -165,7 +165,8 @@ def test_zeta_high_numeric():
              103: sp.zeta(103), 105: sp.zeta(105), 107: sp.zeta(107),
              109: sp.zeta(109), 111: sp.zeta(111), 113: sp.zeta(113),
              115: sp.zeta(115), 117: sp.zeta(117), 119: sp.zeta(119),
-             121: sp.zeta(121), 123: sp.zeta(123), 125: sp.zeta(125)}
+             121: sp.zeta(121), 123: sp.zeta(123), 125: sp.zeta(125),
+             127: sp.zeta(127)}
     for s, Z in zetas.items():
         cases = [
             (x * (a + b * x ** 2), 1, 0),
@@ -180,7 +181,7 @@ def test_zeta_high_numeric():
             num = mp.quad(f, [0, 1])
             tol = 1e-8 * max(1, abs(num))
             assert abs(closed - num) < tol, f"ζ({s}) 核数值不符: {closed} vs {num}"
-    print("[OK] ζ(13)…ζ(125) 核闭式与数值积分一致")
+    print("[OK] ζ(13)…ζ(127) 核闭式与数值积分一致")
 
 
 def test_catalan_table():
@@ -243,7 +244,7 @@ def test_end_to_end_loose():
 def test_zeta_text_leaf():
     """自由文本 ζ(s) 叶子识别：覆盖高次续挂（87+）与新批次 111+，偶次不进奇 ζ 工厂。"""
     from orchestrator.expression import parse_side
-    for s in (87, 109, 111, 113, 115, 117, 119, 121, 123, 125):
+    for s in (87, 109, 111, 113, 115, 117, 119, 121, 123, 125, 127):
         for text in (f"ζ({s})", f"zeta{s}"):
             leaf = parse_side(text).as_leaf()
             assert leaf is not None and leaf.type_name == f"zeta{s}", text
