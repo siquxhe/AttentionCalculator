@@ -8,7 +8,7 @@ metadata:
 
 # 注意力计算器（本地求解核心）
 
-本技能驱动仓库内的本地确定性求解核心 `server/`：输入一条「常数/函数 vs 有理数」的不等式，核心输出一个恒非负定积分的 LaTeX 证明。当前注册表共 **117 个基本型**，另有 **6 个链式叶子**与**复合不等式分解**能力。
+本技能驱动仓库内的本地确定性求解核心 `server/`：输入一条「常数/函数 vs 有理数」的不等式，核心输出一个恒非负定积分的 LaTeX 证明。当前注册表共 **117 个基本型**，另有 **8 个链式叶子**与**复合不等式分解**能力。
 
 > 本文件与 `references/API.md` 描述的是仓库内**本地 `server/` 核心**的契约（117 类）。`scripts/remote_client.py` 是旧 29 类词表的**本地兼容客户端**：保留旧 CLI 形状与 `$$…$$` 输出，但进程内调用本仓核心、不含 HTTP 代码、不访问 `zhuyidao.net`；旧词表到规范键的逐键映射与覆盖审计见 `references/API.md` 附录 A。
 
@@ -86,15 +86,16 @@ ein_q, ein_q_upper, li2_q, li2_q_upper, si_q, si_q_upper, cin_q, cin_q_upper
 
 各类型的中文含义、`power`/`power2` 角色与取值域见 `references/API.md` 第 2 节。
 
-### 6 个链式叶子（不是结构化 `type`）
+### 8 个链式叶子（不是结构化 `type`）
 
-`arccos_q`、`psi12`、`psi14`、`psi34`、`ln_pi`、`ci_q` 不进注册表，而是经恒等式 / 单调链拆成上述基本型子目标后合并出证：
+`arccos_q`、`psi12`、`psi14`、`psi34`、`ln_pi`、`ci_q`、`e1_q`/`ei_q` 不进注册表，而是经恒等式 / 单调链拆成上述基本型子目标后合并出证：
 
 - `arccos_q`：`arccos q = π/2 − arcsin q`，拆成 `arcsin_q` 与 `pi` 加权子目标；
 - `psi12`：`ψ′(1/2) = π²/2`，归约为 `pi_n`（π²）子目标；
 - `psi14` / `psi34`：`ψ′(1/4) = π² + 8C`、`ψ′(3/4) = π² − 8C`，拆成 `pi_n` 与 `catalan` 加权子目标；
 - `ln_pi`：`ln π` 单调链，把 π 的端点界经 `ln` 单调性传给 `ln_q`。
 - `ci_q`：`Ci(q) = γ + ln q − Cin(q)`（q>0）。γ 有理界复用包络矩链（analytic 包络步 + `ln(k+1)` 子目标），再与 `ln q`、`cin_q`/`cin_q_upper` 加权合并（Cin 权重 −1）；q=1 时 `ln 1=0`，省略 `ln q` 子目标。
+- `e1_q` / `ei_q`：`E1(q) = Ein(q) − ln q − γ`（q>0，系数 +1,−1,−1）；`Ei(q) = −Ein(−q) + ln(−q) + γ`（q<0，系数 −1,+1,+1，令 Q=−q>0）。γ 同样走包络矩链，再与 `ln Q`、`ein_q`/`ein_q_upper` 按链内系数 ±1 加权合并；Q=1 时省略 `ln Q`。`ein_q` 下界核紧界需高 `max_order`（n≈19），`execute_plan` 对链上失败子目标自动升阶到 20 重试一次；q=2 的 Ein 下界方向受 γ 包络余量限制当前选不出界（诚实 deferred，勿伪造）。
 
 它们只能通过自然语言（`agent.py --text`）或 `decompose_inequality` / `execute_plan` 调用；直接作为结构化 `type` 传给 `solve_basic_inequality` 会返回 `unsupported_type`。
 
@@ -119,12 +120,12 @@ ein_q, ein_q_upper, li2_q, li2_q_upper, si_q, si_q_upper, cin_q, cin_q_upper
 
 ## Workflow
 
-1. **判断类型**：先识别不等式属于 117 个基本型、6 个链式叶子，还是复合不等式。若都不属于，**不要调用求解器**，用中文回复：
+1. **判断类型**：先识别不等式属于 117 个基本型、8 个链式叶子，还是复合不等式。若都不属于，**不要调用求解器**，用中文回复：
 
    ```text
-   这个不等式目前不在注意力计算器本地核心支持的 117 个基本型（另有 6 个链式叶子与复合不等式分解）之列。
+   这个不等式目前不在注意力计算器本地核心支持的 117 个基本型（另有 8 个链式叶子与复合不等式分解）之列。
    基本类型有：pi, e, e_q, e_pi, e_sin_q, e_cos_q, ln_q, ln_q_square, ln_q_cube, ln_q_fourth, ln_q_fifth, ln_q_sixth, ln_q_seventh, ln_q_eighth, ln_q_ninth, ln_q_tenth, ln_q_eleventh, ln_q_twelfth, ln_q_thirteenth, ln_q_fourteenth, ln_q_fifteenth, ln_q_sixteenth, sin_q, cos_q, cos_pi_q, sin_pi_q, sinh_q, cosh_q, tan_q, cot_q, tanh_q, coth_q, arctan_q, arccot_q, artanh_q, arcoth_q, arsinh_q, arcosh_q, arcsin_q, zeta3, zeta5, zeta7, zeta9, zeta11, zeta13, zeta15, zeta17, zeta19, zeta21, zeta23, zeta25, zeta27, zeta29, zeta31, zeta33, zeta35, zeta37, zeta39, zeta41, zeta43, zeta45, zeta47, zeta49, zeta51, zeta53, zeta55, zeta57, zeta59, zeta61, zeta63, zeta65, zeta67, zeta69, zeta71, zeta73, zeta75, zeta77, zeta79, zeta81, zeta83, zeta85, zeta87, zeta89, zeta91, zeta93, zeta95, zeta97, zeta99, zeta101, zeta103, zeta105, zeta107, zeta109, zeta111, zeta113, zeta115, zeta117, zeta119, zeta121, zeta123, zeta125, catalan, pi_n, psi13, pow_q, gamma, golden, lemniscate, pi_over_varpi, ein_q, ein_q_upper, li2_q, li2_q_upper, si_q, si_q_upper。
-   链式叶子：arccos_q, psi12, psi14, psi34, ln_pi, ci_q。
+   链式叶子：arccos_q, psi12, psi14, psi34, ln_pi, ci_q, e1_q, ei_q。
    ```
 
 2. **收集参数**：

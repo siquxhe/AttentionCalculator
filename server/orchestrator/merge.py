@@ -225,6 +225,40 @@ def merge_chain(plan: dict, items: list[dict], registry: dict) -> dict:
             g = R - B
             combo = g + L - C
             verified = bool(combo >= r) if op == ">" else bool(combo <= r)
+    elif family in ("e1", "ei"):
+        # E1(q)=Ein(Q)−ln Q−γ（e1 系数 +1,−1,−1）；
+        # Ei(q)=−Ein(Q)+ln Q+γ（ei 系数 −1,+1,+1），Q=−q>0。
+        # γ 界同式 g=R_k−B（B=ln(k+1) 界，方向由 γ 上下界决定）；
+        # 再按链内系数 sE/sL/sG 线性合并 combo=sE·E+sL·L+sG·g。
+        qpos = chain.get("qpos")
+        k = chain.get("k")
+        R = _rat(chain.get("R", "0"))
+        sE = int(chain.get("sE", 1))
+        sL = int(chain.get("sL", 1))
+        sG = int(chain.get("sG", 1))
+        qk = str(k + 1) if k is not None else None
+        lower_sign = 1 if op == ">" else -1
+        e_lower = sE == lower_sign
+        l_lower = sL == lower_sign
+        g_lower = sG == lower_sign
+        if e_lower:
+            E = bound_of("ein_q", qpos, ">")       # Ein 下界（ein_q 核）
+        else:
+            E = bound_of("ein_q_upper", qpos, "<")  # Ein 上界（ein_q_upper 核）
+        if qpos == "1":
+            L = sp.Integer(0)                      # ln 1 = 0 恒等，无 ln q 子目标
+        elif l_lower:
+            L = bound_of("ln_q", qpos, ">")
+        else:
+            L = bound_of("ln_q", qpos, "<")
+        if g_lower:
+            B = bound_of("ln_q", qk, "<")         # ln(k+1) 上界 → γ 下界
+        else:
+            B = bound_of("ln_q", qk, ">")          # ln(k+1) 下界 → γ 上界
+        if E is not None and L is not None and B is not None:
+            g = R - B
+            combo = sE * E + sL * L + sG * g
+            verified = bool(combo >= r) if op == ">" else bool(combo <= r)
     else:
         raise ValueError(f"未知链式家族: {family}")
 

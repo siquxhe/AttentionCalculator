@@ -42,7 +42,9 @@ def _split_side(side: str) -> tuple[str | None, str]:
         m = re.search(pat, side)
         if m:
             return alias, m.group(1)
-        if re.search(rf"(?<![A-Za-z]){re.escape(alias)}(?![A-Za-z])", side):
+        # 常量必须是独立 token：两侧都不能紧贴字母或数字。否则 E1/Ei/Ein 等函数名
+        # 的首字母 E/e 会被误当成欧拉常数 e（E 后紧跟数字 1 时旧边界只排除字母）。
+        if re.search(rf"(?<![A-Za-z0-9]){re.escape(alias)}(?![A-Za-z0-9])", side):
             return alias, "1"
     return None, ""
 
@@ -53,9 +55,10 @@ _COMPOSITE_MARKERS = ["^", "×", "*", "ln", "sin", "cos", "tan", "cot",
 
 
 def _detect_composite(s: str) -> None:
-    # 多个基本常数同时出现（如 e/π、π·e）
+    # 多个基本常数同时出现（如 e/π、π·e）；边界同样排除紧贴字母/数字的函数名
+    # （E1/Ei/Ein 等的首字母 E/e 不算欧拉常数）。
     found = [a for a in CONSTANT_ALIASES
-             if re.search(rf"(?<![A-Za-z]){re.escape(a)}(?![A-Za-z])", s)]
+             if re.search(rf"(?<![A-Za-z0-9]){re.escape(a)}(?![A-Za-z0-9])", s)]
     if len(found) > 1:
         raise ParseError("含多个常数，属于复合形式，需先分解")
     # 复合运算标记

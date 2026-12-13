@@ -831,6 +831,48 @@ def _match_ci(s: str) -> Leaf | None:
     return None
 
 
+def _match_e1(s: str) -> Leaf | None:
+    """E1(q) 一阶指数积分：E1/e1/e_1/e₁ 带正有理自变量 q，归约到链叶子 ``e1_q``。
+
+    E1(q)=Ein(q)−ln q−γ（文章 1146 行，q>0），由 ``decompose._e1ei_plan`` 走
+    “Ein + ln q + γ 包络”三原子带权链，不注册独立 spec、不占类型计数（同 ci_q/
+    arccos_q 链叶子）。与 ``ein`` 首段不同（e-1 vs e-i），互不命中；须在通用
+    ``_match_func`` 之前注册。
+    """
+    m = re.fullmatch(
+        rf"(?:({_RATIONAL_RE})\s*)?"
+        rf"(?:e1|e_1|e₁)\s*\(?\s*"
+        rf"({_RATIONAL_RE})\s*\)?",
+        s, flags=re.IGNORECASE,
+    )
+    if m:
+        coef, q = m.group(1) or "1", m.group(2)
+        latex = f"E_1({q})" if coef == "1" else f"{coef}·E_1({q})"
+        return Leaf(kind="func", type_name="e1_q", coefficient=coef, arg=q,
+                    latex=latex)
+    return None
+
+
+def _match_ei(s: str) -> Leaf | None:
+    """Ei(q) 指数积分主值：Ei/ei 带负有理自变量 q，归约到链叶子 ``ei_q``。
+
+    Ei(q)=−E1(−q)=−Ein(−q)+ln(−q)+γ（文章 1148 行，当前仅支持 q<0）。用负向前瞻
+    ``(?!n)`` 确保 ``ei`` 不是 ``ein`` 的前缀；``_match_ein`` 已先注册截获 Ein。
+    """
+    m = re.fullmatch(
+        rf"(?:({_RATIONAL_RE})\s*)?"
+        rf"(?:ei)(?!n)\s*\(?\s*"
+        rf"({_RATIONAL_RE})\s*\)?",
+        s, flags=re.IGNORECASE,
+    )
+    if m:
+        coef, q = m.group(1) or "1", m.group(2)
+        latex = f"Ei({q})" if coef == "1" else f"{coef}·Ei({q})"
+        return Leaf(kind="func", type_name="ei_q", coefficient=coef, arg=q,
+                    latex=latex)
+    return None
+
+
 def _match_gauss(s: str) -> Leaf | None:
     """高斯常数 G=ϖ/π=0.8346…：G / gauss / 高斯常数 写法。
 
@@ -904,6 +946,8 @@ def _match_leaf(s: str) -> Leaf | None:
             or _match_si(stripped)
             or _match_cin(stripped)
             or _match_ci(stripped)
+            or _match_e1(stripped)
+            or _match_ei(stripped)
             or _match_func(stripped)
             or _match_gamma(stripped) or _match_golden(stripped)
             or _match_varpi(stripped) or _match_gauss(stripped)

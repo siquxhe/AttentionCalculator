@@ -1404,6 +1404,205 @@ def _ci_plan(leaf: Leaf, op: str, r_str: str, raw: str,
                 sub_goals=goals, inference=inference, chain=chain)
 
 
+def _e1ei_numeric(qpos: str, registry: dict | None):
+    """E1/Ei 链选界用数值 ``(γ, ln Q, Ein(Q))``，Q 为正有理（Ei 时 Q=−q）。
+
+    Ein 是自定义 EIN 原子、无符号数值求值，故用 mpmath 数值积分；仅用于挑有理界，
+    不进入证明判定（证明由 ein_q/ein_q_upper 求解核心出证）。
+    """
+    try:
+        import mpmath as mp
+        qq = float(parse_rational(qpos))
+        g = float(sp.N(registry["gamma"].constant(sp.Rational(1))))
+        lq = float(sp.N(registry["ln_q"].constant(sp.Rational(qpos))))
+        ein = float(mp.quad(
+            lambda x: (1 - mp.exp(-mp.mpf(qq) * x)) / x, [0, 1]))
+        return g, lq, ein
+    except Exception:
+        return None
+
+
+def _e1ei_plan(leaf: Leaf, op: str, r_str: str, raw: str,
+               registry: dict | None) -> Plan:
+    """E1(q)/Ei(q) 三原子带权加法链（文章 1146/1148 行）。
+
+    恒等式（Q 为正自变量）：
+
+    - E1(q)=Ein(q)−ln q−γ（q>0），系数 (sE,sL,sG)=(+1,−1,−1)，Q=q；
+    - Ei(q)=−Ein(−q)+ln(−q)+γ（q<0），系数 (−1,+1,+1)，Q=−q。
+
+    方向规则：op=">" 时正系数原子需下界、负系数需上界；op="<" 相反。γ 复用
+    ``_gamma_plan`` 的包络矩（下界 R_k−ln(k+1)、上界 R̄_k−ln(k+1)），ln Q 与
+    Ein 走各自求解子目标。Ein 下界核 ein_q 对余量敏感（紧界需高 max_order），
+    故 E 需下界时用较宽安全窗；上界核 ein_q_upper 与 ln_q 求解快，用窄窗。
+    """
+    q = leaf.arg
+    r = parse_rational(r_str)
+    if leaf.type_name == "e1_q":
+        kind = "e1"
+        if parse_rational(q) <= 0:
+            return _deferred(raw, "E1(q) 链当前仅支持 q>0（文章 1146 行）；q≤0 请改用 Ei。")
+        qpos = str(parse_rational(q))
+        sE, sL, sG = 1, -1, -1
+        target = f"E_1({q})"
+        identity = f"E1({q})=Ein({qpos})−ln {qpos}−γ"
+    else:
+        kind = "ei"
+        if parse_rational(q) >= 0:
+            return _deferred(raw, "Ei(q) 链当前仅支持 q<0（文章 1148 行，负自变量主值）；q≥0 请改用 E1。")
+        qpos = str(-parse_rational(q))
+        sE, sL, sG = -1, 1, 1
+        target = f"Ei({q})"
+        identity = f"Ei({q})=−Ein({qpos})+ln {qpos}+γ"
+
+    nums = _e1ei_numeric(qpos, registry)
+    if nums is None:
+        return _deferred(raw, "E1/Ei 链选界数值估计失败（γ/ln Q/Ein）。")
+    g0, l0, e0 = nums
+    x0 = sE * e0 + sL * l0 + sG * g0
+    if op == ">" and not (float(r) < x0):
+        return _deferred(raw, f"有理界 {r_str} 不落在 {target} 下界一侧（{target}≈{x0:.6f}）。")
+    if op == "<" and not (float(r) > x0):
+        return _deferred(raw, f"有理界 {r_str} 不落在 {target} 上界一侧（{target}≈{x0:.6f}）。")
+
+    q_is_one = parse_rational(qpos) == 1
+    lower_sign = 1 if op == ">" else -1
+    e_lower = sE == lower_sign
+    l_lower = sL == lower_sign
+    g_lower = sG == lower_sign
+
+    # E 下界核 ein_q 紧界需高阶，用宽安全窗；E 上界核与 ln_q 快，用窄窗。
+    if e_lower:
+        e_fracs = [0.05, 0.08, 0.12, 0.18]
+    else:
+        e_fracs = [0.004, 0.01, 0.02]
+    l_fracs = [0.004, 0.01, 0.02]
+    if g_lower:
+        ks, envelope = [3, 2, 1], "lower"
+    else:
+        ks, envelope = [3, 1], "upper"
+
+    def safe_bound(v0: float, lower: bool, e: float) -> sp.Rational | None:
+        # 符号无关的安全侧有理界：下界落在 [v0−2e|v0|, v0−e|v0|]，上界落在
+        # [v0+e|v0|, v0+2e|v0|]，保证与真值至少 e 相对余量（对负 ln Q 也成立）。
+        d = abs(v0)
+        if lower:
+            return middle_rational(v0 - 2 * e * d, v0 - e * d)
+        return middle_rational(v0 + e * d, v0 + 2 * e * d)
+
+    chosen = None
+    for eE in e_fracs:
+        for eL in l_fracs:
+            Eb = safe_bound(e0, e_lower, eE)
+            Lb = sp.Integer(0) if q_is_one else safe_bound(l0, l_lower, eL)
+            if Eb is None or Lb is None:
+                continue
+            # 令 r = sE·Eb + sL·Lb + sG·g，反推所需 γ 界 g。
+            g = sG * (r - sE * Eb - sL * Lb)
+            if g_lower and not (float(g) < g0 - 1e-9):
+                continue
+            if (not g_lower) and not (float(g) > g0 + 1e-9):
+                continue
+            for k in ks:
+                R = _gamma_R(k, envelope)
+                B = R - g  # 包络残差 ln(k+1) 的有理界
+                ln_k1 = float(sp.log(k + 1))
+                if g_lower:
+                    if float(B) <= ln_k1 + 1e-9:
+                        continue  # 需 ln(k+1) < B（上界）
+                else:
+                    if float(B) >= ln_k1 - 1e-9:
+                        continue  # 需 ln(k+1) > B（下界）
+                chosen = (k, R, B, Eb, Lb, g)
+                break
+            if chosen is not None:
+                break
+        if chosen is not None:
+            break
+
+    if chosen is None:
+        return _deferred(
+            raw,
+            "E1/Ei 链选不出可由 γ 包络 + ln Q + Ein 同时实现的有理界"
+            "（可放宽 r；若需要 Ein 下界方向，ein_q 紧界需提高 max_order）。")
+
+    k, R, B, Eb, Lb, g = chosen
+    qk = str(k + 1)
+    qstr = str(qpos)
+    e_cmp = ">" if e_lower else "<"
+    l_cmp = ">" if l_lower else "<"
+    g_cmp = ">" if g_lower else "<"
+
+    # 1) γ 包络解析中间步
+    g_env = SubGoal(
+        request={"type": "gamma", "power": "1",
+                 "comparison": ">" if g_lower else "<", "rational": "0"},
+        note=(f"下界包络矩 γ+ln{k + 1}−{sp.latex(R)}≥0（包络非负，解析成立）"
+              if g_lower else
+              f"上界包络矩 {sp.latex(R)}−ln{k + 1}−γ≥0（包络非负，解析成立）"),
+        analytic=True, weight=str(sG))
+    # 2) 残差 ln(k+1) 界（方向由 γ 上下界决定）
+    g_ln_k = SubGoal(
+        request={"type": "ln_q", "power": qk,
+                 "comparison": "<" if g_lower else ">", "rational": str(B)},
+        weight=str(sG),
+        note=(f"ln{k + 1} 上界 {B}，使 γ>{sp.latex(R)}−ln{k + 1}>{sp.latex(g)}"
+              if g_lower else
+              f"ln{k + 1} 下界 {B}，使 γ<{sp.latex(R)}−ln{k + 1}<{sp.latex(g)}"))
+    goals = [g_env, g_ln_k]
+    terms = [
+        {"goal": 0, "atom": "gamma_envelope", "weight": str(sG), "analytic": True},
+        {"goal": 1, "atom": "ln_q", "power": qk, "weight": str(sG)},
+    ]
+    # 3) 恒等式中的 ln Q（Q=1 时 ln1=0 恒等，省略）
+    if not q_is_one:
+        g_ln_q = SubGoal(
+            request={"type": "ln_q", "power": qstr, "comparison": l_cmp,
+                     "rational": str(Lb)},
+            weight=str(sL), note=f"ln {qstr} {l_cmp} {Lb}")
+        goals.append(g_ln_q)
+        terms.append({"goal": len(goals) - 1, "atom": "ln_q",
+                      "power": qstr, "weight": str(sL)})
+    # 4) Ein 界（下界核/上界核按方向选择）
+    ein_type = "ein_q" if e_lower else "ein_q_upper"
+    g_ein = SubGoal(
+        request={"type": ein_type, "power": qstr, "comparison": e_cmp,
+                 "rational": str(Eb)},
+        weight=str(sE),
+        note=f"Ein({qstr}) {e_cmp} {Eb}（恒等式中 Ein 系数 {sE:+d}）")
+    goals.append(g_ein)
+    terms.append({"goal": len(goals) - 1, "atom": "ein_q",
+                  "power": qstr, "weight": str(sE)})
+
+    l_clause = f"ln {qstr}=0（恒等）" if q_is_one else f"ln {qstr}{l_cmp}{Lb}"
+    relation = (
+        f"{identity}；γ{g_cmp}{sp.latex(g)}，{l_clause}，"
+        f"Ein({qstr}){e_cmp}{Eb} ⟹ {target} {op} "
+        f"{sp.latex(sE * Eb + sL * Lb + sG * g)}={r}")
+    inference = (
+        f"由 {identity}：γ 经第 {k} 阶{'下' if g_lower else '上'}界包络矩与 "
+        f"ln{k + 1} {'上' if g_lower else '下'}界 {B} 得 γ{g_cmp}{sp.latex(g)}；"
+        f"{l_clause}；Ein({qstr}) 取{'下' if e_lower else '上'}界 {Eb}；"
+        f"按系数 ({sE:+d},{sL:+d},{sG:+d}) 加权合并得 {target} {op} {r}。")
+
+    chain = {
+        "family": kind,
+        "op": op,
+        "r": str(r),
+        "q": q,
+        "qpos": qstr,
+        "sE": sE, "sL": sL, "sG": sG,
+        "k": k,
+        "envelope": envelope,
+        "R": str(R),
+        "target_latex": target,
+        "terms": terms,
+        "relation": relation,
+    }
+    return Plan(status="decomposed", kind="chain", raw=raw,
+                sub_goals=goals, inference=inference, chain=chain)
+
+
 def _ln_a_plan(raw: str, registry: dict | None) -> Plan:
     """ln A / ζ′(2)/ζ(2) 递延链规划（结构已结构化，端到端仍阻塞在上游矩空间）。
 
@@ -1506,6 +1705,14 @@ def decompose(text: str, registry: dict | None = None) -> Plan:
     if rf is not None and rf.type_name == "ci_q" \
             and lf is not None and lf.is_rational():
         return _ci_plan(rf, _flip(op), lf.arg, text, registry)
+
+    # E1/Ei 加法链：E1=Ein−ln q−γ（q>0）；Ei=−Ein(−q)+ln(−q)+γ（q<0）
+    if lf is not None and lf.type_name in ("e1_q", "ei_q") \
+            and rf is not None and rf.is_rational():
+        return _e1ei_plan(lf, op, rf.arg, text, registry)
+    if rf is not None and rf.type_name in ("e1_q", "ei_q") \
+            and lf is not None and lf.is_rational():
+        return _e1ei_plan(rf, _flip(op), lf.arg, text, registry)
 
     # ϖ 上界：ϖ < r / r > ϖ → π/ϖ 双基准核（须在通用 lemniscate basic 之前拦截）
     varpi_upper = _varpi_upper_subgoal(lf, rf, op)

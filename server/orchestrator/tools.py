@@ -149,6 +149,30 @@ def execute_plan(goals: list[dict], plan: dict | None = None,
                 break
             tried.add(bound)
 
+    # 链级升阶：部分紧界（如 ein_q 下界核 n≈19、高 q 的 ein_q_upper 紧界 n≈16）
+    # 在默认低阶找不到恒非负多项式；首遍有失败的具体子目标时，仅对这些失败目标
+    # 升阶重试一次（已成功目标不重解），与 pair/ratio 的升阶重试同一思路。
+    chain_retry = None
+    if is_chain and not skipped and not _all_solved(results):
+        escalated = max(max_order, 20)
+        failed_idx = [i for i, r in enumerate(results)
+                      if not r.get("solved") and not r.get("analytic")]
+        if failed_idx:
+            retry_goals = [goals[i] for i in failed_idx]
+            r2, _si2, sk2 = _solve_goals(retry_goals, escalated)
+            if not sk2:
+                for j, i in enumerate(failed_idx):
+                    results[i] = r2[j]
+                    if r2[j].get("solved"):
+                        solved_items.append({
+                            "result": r2[j]["result"],
+                            "request": retry_goals[j]["request"],
+                            "weight": retry_goals[j].get("weight") or "1",
+                        })
+                if _all_solved(results):
+                    chain_retry = {"order": escalated,
+                                   "retried": len(failed_idx)}
+
     merged = None
     merge_skip_reason = ""
     if not skipped and len(solved_items) == len(goals) and len(goals) >= 1:
@@ -177,6 +201,9 @@ def execute_plan(goals: list[dict], plan: dict | None = None,
     if pair_retry is not None and merged is None:
         note += (f" 共享中间界首遍未全解，已换用 c={pair_retry['chosen']} "
                  f"并提升至 order={pair_retry['order']} 重试成功。")
+    if chain_retry is not None:
+        note += (f" 链上紧界首遍未全解，已对 {chain_retry['retried']} 个失败子目标"
+                 f"提升至 order={chain_retry['order']} 重试成功。")
 
     return {
         "success": True,
@@ -184,6 +211,7 @@ def execute_plan(goals: list[dict], plan: dict | None = None,
         "merged": merged,
         "merge_skipped_reason": merge_skip_reason or None,
         "pair_retry": pair_retry,
+        "chain_retry": chain_retry,
         "note": note,
         "results": results,
     }

@@ -83,7 +83,7 @@ ein_q, ein_q_upper, li2_q, li2_q_upper, si_q, si_q_upper, cin_q, cin_q_upper
 |  | `psi13` | 三对数 ψ′(1/3)（`ln(1/x)/(1+x+x²)` 核，辅助基准 π²）；常数型 |
 |  | `lemniscate` | 双纽线周率 ϖ=2.622…（`1/√(1−x⁴)` Beta 核，下界型）；`power`=系数 |
 |  | `pi_over_varpi` | π/ϖ 双基准辅助核（residue 1/2 矩），补 ϖ 上界；`power`=`"1"`。闭式引导直出高 m 紧界（`ϖ<2.63` m=125、`ϖ<2.625` m=335，秒级，不受搜索 `max_order=20` 限制，引导上限 500）；右端支持小数（`2.63`→`263/100`） |
-| 指数积分族 | `ein_q` / `ein_q_upper` | Ein(q)=∫₀¹(1−e^{−qx})/x dx（q>0）。`ein_q` 为下界核 `1−e^{−qx}`（1/x 矩 +Ein，证 `Ein(q)>r`）；`ein_q_upper` 为上界辅助核 `qx−1+e^{−qx}`（1/x 矩 q−Ein，证 `Ein(q)<r`，decompose 自动路由，`power`=q） |
+| 指数积分族 | `ein_q` / `ein_q_upper` | Ein(q)=∫₀¹(1−e^{−qx})/x dx（q>0）。`ein_q` 为下界核 `1−e^{−qx}`（1/x 矩 +Ein，证 `Ein(q)>r`）；`ein_q_upper` 为上界辅助核 `qx−1+e^{−qx}`（1/x 矩 q−Ein，证 `Ein(q)<r`，decompose 自动路由，`power`=q）。E1(q)=Ein(q)−ln q−γ（q>0）、Ei(q)=−Ein(−q)+ln(−q)+γ（q<0）走加法链（见 2.3 `e1_q`/`ei_q`） |
 | 二重对数族 | `li2_q` / `li2_q_upper` | Li₂(q)=∫₀¹−ln(1−qx)/x dx=Σ q^k/k²（0<q<1）。`li2_q` 为下界核 `ln(1/(1−qx))`（1/x 矩 +Li₂，证 `Li₂(q)>r`）；`li2_q_upper` 为上界辅助核 `qx/(1−qx)+ln(1−qx)`（1/x 矩 −Li₂−ln(1−q)，证 `Li₂(q)<r`，decompose 自动路由，`power`=q；上界核散文曾误写 `−ln`，以 worked example 的 `+ln` 为准） |
 | 正弦积分族 | `si_q` / `si_q_upper` | Si(q)=∫₀¹ sin(qx)/x dx（q>0；q<0 由奇性 Si(−q)=−Si(q) 翻转）。`si_q` 为下界核 `sin(qx)`（1/x 矩 +Si，证 `Si(q)>r`）；`si_q_upper` 为上界辅助核 `qx−sin(qx)`（1/x 矩 q−Si，证 `Si(q)<r`，decompose 自动路由，`power`=q；n_vars=4，u 槽固定 1，三次分子非负） |
 | 余弦积分族 | `cin_q` / `cin_q_upper` | Cin(q)=∫₀¹(1−cos(qx))/x dx（q>0；q<0 由偶性 Cin(−q)=Cin(q)）。`cin_q` 为下界核 `1−cos(qx)`（1/x 矩 +Cin，证 `Cin(q)>r`）；`cin_q_upper` 为上界辅助核 `q²x²/2−1+cos(qx)`（1/x 矩 q²/4−Cin，证 `Cin(q)<r`，decompose 自动路由，`power`=q；n_vars=4，u 槽固定 1，三次分子非负）。Ci(q)=γ+ln q−Cin(q) 走加法链（见 2.3 `ci_q`） |
@@ -91,7 +91,7 @@ ein_q, ein_q_upper, li2_q, li2_q_upper, si_q, si_q_upper, cin_q, cin_q_upper
 
 > 各类型逐条中文说明另见 `server/orchestrator/schema.py::TYPE_DESCRIPTIONS`；架构与已接入清单见 `server/README.md`。
 
-### 2.3 六个链式叶子（不进注册表枚举）
+### 2.3 八个链式叶子（不进注册表枚举）
 
 下列叶子**不是** `SUPPORTED_TYPES` 成员，不能作为结构化 `type` 直接调用 `solve_basic_inequality`（否则 `unsupported_type`）；它们由自由文本识别 + 分解规划拆成基本型子目标，再经链式合并出证：
 
@@ -103,6 +103,7 @@ ein_q, ein_q_upper, li2_q, li2_q_upper, si_q, si_q_upper, cin_q, cin_q_upper
 | `psi34` | ψ′(3/4) = π² − 8C | `pi_n`（π²）+ `catalan`（C，权重 −8） |
 | `ln_pi` | ln 严格递增，π 端点界经 ln 单调传递 | `ln_q` 子目标（如 11/10 < ln π < 7/6） |
 | `ci_q` | Ci(q) = γ + ln q − Cin(q)（q>0） | γ 包络矩（analytic 包络步 + `ln(k+1)` 残差）+ `ln_q`（q=1 时 ln1=0 省略）+ `cin_q`/`cin_q_upper`（Cin 权重 −1） |
+| `e1_q` / `ei_q` | E1(q) = Ein(q) − ln q − γ（q>0，系数 +1,−1,−1）；Ei(q) = −Ein(−q) + ln(−q) + γ（q<0，系数 −1,+1,+1，令 Q=−q>0） | γ 包络矩（analytic 包络步 + `ln(k+1)` 残差）+ `ln_q`（Q=1 时 ln1=0 省略）+ `ein_q`/`ein_q_upper`（按链内系数 ±1 加权）；`ein_q` 下界核紧界需高 `max_order`（n≈19），`execute_plan` 对链上失败子目标自动升阶到 20 重试一次 |
 
 调用方式：`agent.py --text "..."`，或 `decompose_inequality` 后 `execute_plan`。注意 `psi13` 是**已注册基本型**（可直接求解），不在此列。
 
@@ -371,7 +372,7 @@ gamma, golden, catalan, zeta3, e_pi, varpi, gauss
 
 ## 附录 B：测试与进一步阅读
 
-- 测试：`server/tests/` 下共 **46 个** `test_*.py`（另有辅助模块 `_integral.py`，不计入；#162 增 `test_ln_q_sixteenth.py`、#163 增 `test_gamma_fractional.py`）。设置 `PYTHONPATH=server` 后运行，例如：
+- 测试：`server/tests/` 下共 **52 个** `test_*.py`（另有辅助模块 `_integral.py`，不计入；#169–#175 陆续增 `test_ein`/`test_li2`/`test_si`/`test_cin`/`test_ci`/`test_e1_ei`）。设置 `PYTHONPATH=server` 后运行，例如：
 
   ```powershell
   $env:PYTHONPATH='server'

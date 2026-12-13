@@ -214,7 +214,7 @@ server/
 已接入 117 类：`pi`、`e`、`e_q`、`e_pi`、`e_sin_q`、`e_cos_q`、`ln_q`、`ln_q_square`、`ln_q_cube`、`ln_q_fourth`、`ln_q_fifth`、`ln_q_sixth`、`ln_q_seventh`、`ln_q_eighth`、`ln_q_ninth`、`ln_q_tenth`、`ln_q_eleventh`、`ln_q_twelfth`、`ln_q_thirteenth`、`ln_q_fourteenth`、`ln_q_fifteenth`、`ln_q_sixteenth`、`sin_q`、`cos_q`、`cos_pi_q`、`sin_pi_q`、`sinh_q`、`cosh_q`、
 `tan_q`、`cot_q`、`tanh_q`、`coth_q`、`arctan_q`、`arccot_q`、`artanh_q`、`arcoth_q`、
 `arsinh_q`、`arcosh_q`、`arcsin_q`、`zeta3`、`zeta5`、`zeta7`、`zeta9`、`zeta11`、`zeta13`、`zeta15`、`zeta17`、`zeta19`、`zeta21`、`zeta23`、`zeta25`、`zeta27`、`zeta29`、`zeta31`、`zeta33`、`zeta35`、`zeta37`、`zeta39`、`zeta41`、`zeta43`、`zeta45`、`zeta47`、`zeta49`、`zeta51`、`zeta53`、`zeta55`、`zeta57`、`zeta59`、`zeta61`、`zeta63`、`zeta65`、`zeta67`、`zeta69`、`zeta71`、`zeta73`、`zeta75`、`zeta77`、`zeta79`、`zeta81`、`zeta83`、`zeta85`、`zeta87`、`zeta89`、`zeta91`、`zeta93`、`zeta95`、`zeta97`、`zeta99`、`zeta101`、`zeta103`、`zeta105`、`zeta107`、`zeta109`、`zeta111`、`zeta113`、`zeta115`、`zeta117`、`zeta119`、`zeta121`、`zeta123`、`zeta125`（奇次工厂可续挂）、`catalan`、`pi_n`、`psi13`、`pow_q`、`gamma`、`golden`、`lemniscate`（ϖ，下界型）、`pi_over_varpi`（π/ϖ 双基准核，补 ϖ 上界；G=ϖ/π 为比值 pair，无独立规格）、`ein_q`/`ein_q_upper`（Ein(q) 指数积分下界核 + 上界辅助核，`<` 方向由 decompose 自动路由）、`li2_q`/`li2_q_upper`（Li₂(q) 二重对数，0<q<1，下界核 ln(1/(1−qx)) + 上界辅助核 qx/(1−qx)+ln(1−qx)，`<` 方向由 decompose 自动路由）、`si_q`/`si_q_upper`（Si(q) 正弦积分，q>0，下界核 sin(qx) + 上界辅助核 qx−sin(qx)，`<` 方向由 decompose 自动路由）、`cin_q`/`cin_q_upper`（Cin(q) 余弦积分，q>0，下界核 1−cos(qx) + 上界辅助核 q²x²/2−1+cos(qx)，`<` 方向由 decompose 自动路由；Ci 已由 γ+ln q−Cin 加法链落地，见下）。
-另有 `arccos_q`、`psi12`、`psi14`、`psi34`、`ln_pi`、`ci_q` 六个链式叶子（不进注册表基本型，经恒等式/单调链拆成上述基本型子目标合并出证）。
+另有 `arccos_q`、`psi12`、`psi14`、`psi34`、`ln_pi`、`ci_q`、`e1_q`、`ei_q` 八个链式叶子（不进注册表基本型，经恒等式/单调链拆成上述基本型子目标合并出证）。
 
 求解器已支持：多基准项带理数系数的线性组合目标式、积分闭式缓存、墙钟超时保护、
 多项式系数公因子提取、`ln_q` 分母幂次 `s` 升幂搜索、积分结果后处理钩子（arctan 类用
@@ -254,6 +254,7 @@ server/
 - `psi14`（ψ′(1/4)=π²+8C）、`psi34`（ψ′(3/4)=π²−8C）链式叶子已端到端打通：拆成 `pi_n`（π²）与 `catalan`（C）
   两条子目标，按 ±8 权重组合，链式合并复核 `π²±8C` 与目标有理界的方向；`gamma` n=1 包络链、`arccos` 链同走该骨架；
 - `ci_q`（Ci(q)=γ+ln q−Cin(q)，q>0）加法链已端到端打通（2026-12-13，#175）：γ 有理界复用 `gamma` 多阶包络矩（analytic 包络步 + `ln(k+1)` 残差 `ln_q` 子目标，k=3 起），再与 `ln q` 界、`cin_q`/`cin_q_upper` 界加权合并（Cin 权重 −1）；`merge_chain` 新增 `ci` 家族，并按 (类型, power, 比较方向) 对两条同 power 的 `ln_q` 子目标消歧；q=1 时 `ln1=0` 省略 `ln q` 子目标。实测 `Ci(2)>2/5`、`Ci(2)<1/2`、`Ci(1)>1/4` 均 `verified`（`tests/test_ci.py`）；
+- `e1_q`/`ei_q`（E1(q)=Ein(q)−ln q−γ，q>0；Ei(q)=−Ein(−q)+ln(−q)+γ，q<0）加法链已端到端打通（2026-12-13，#174）：`decompose._e1ei_plan` 按链内系数 (sE,sL,sG) 通用选界（E1=(+1,−1,−1)、Ei=(−1,+1,+1)，Ei 令 Q=−q），γ 复用包络矩、ln Q 与 `ein_q`/`ein_q_upper` 交求解核心，`merge_chain` 新增 `e1`/`ei` 家族按 `combo=sE·E+sL·L+sG·g` 复核；Q=1 省略 ln Q。实测 `E1(1)<1/4`、`E1(1)>1/10`、`E1(2)<1/10`、`Ei(-1)>-1/4`、`Ei(-1)<-1/10`、`Ei(-2)>-1/10` 均 `verified`（`tests/test_e1_ei.py`）。坑：`ein_q` 下界核紧界需高 `max_order`（`Ein(1)>3/4` 需 n=19，order12 失败；上界核秒解），`execute_plan` 对链上失败子目标自动升阶到 20 重试一次；q=2 的 Ein 下界方向受 γ 上界包络余量限制当前选不出界（planner 诚实 deferred，勿伪造）；基础解析器 `parser._split_side` 常量边界收紧为两侧非字母数字，避免 `E1` 首字母 E 被误判为欧拉常数 e；
 - 分解骨架：幂次嵌套、对数/指数套非有理数自变量、比值套比值、函数比值右端非 1（函数带系数比较）、
   差式另一侧为跨类型复合叶子仍递延；
   右端乘积/比值已翻转不等号后复用左端计划；嵌套乘积/比值支持多层上下文递归与子目标提升，
