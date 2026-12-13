@@ -43,7 +43,8 @@ ZETA_ODD = [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29,
             103, 105, 107, 109, 111, 113, 115, 117, 119, 121, 123, 125, 127,
             129, 131, 133, 135,
             137, 139, 141, 143,
-            145, 147, 149, 151]
+            145, 147, 149, 151,
+            153, 155, 157, 159]
 
 
 def test_registered():
@@ -179,7 +180,9 @@ def test_zeta_high_numeric():
              133: sp.zeta(133), 135: sp.zeta(135),
              137: sp.zeta(137), 139: sp.zeta(139), 141: sp.zeta(141),
              143: sp.zeta(143), 145: sp.zeta(145), 147: sp.zeta(147),
-             149: sp.zeta(149), 151: sp.zeta(151)}
+             149: sp.zeta(149), 151: sp.zeta(151),
+             153: sp.zeta(153), 155: sp.zeta(155), 157: sp.zeta(157),
+             159: sp.zeta(159)}
     for s, Z in zetas.items():
         cases = [
             (x * (a + b * x ** 2), 1, 0),
@@ -194,7 +197,7 @@ def test_zeta_high_numeric():
             num = mp.quad(f, [0, 1])
             tol = 1e-8 * max(1, abs(num))
             assert abs(closed - num) < tol, f"ζ({s}) 核数值不符: {closed} vs {num}"
-    print("[OK] ζ(13)…ζ(151) 核闭式与数值积分一致")
+    print("[OK] ζ(13)…ζ(159) 核闭式与数值积分一致")
 
 
 def test_catalan_table():
@@ -259,7 +262,8 @@ def test_zeta_text_leaf():
     from orchestrator.expression import parse_side
     for s in (87, 109, 111, 113, 115, 117, 119, 121, 123, 125, 127,
               129, 131, 133, 135, 137, 139, 141, 143,
-              145, 147, 149, 151):
+              145, 147, 149, 151,
+              153, 155, 157, 159):
         for text in (f"ζ({s})", f"zeta{s}"):
             leaf = parse_side(text).as_leaf()
             assert leaf is not None and leaf.type_name == f"zeta{s}", text
