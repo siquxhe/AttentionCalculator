@@ -19,13 +19,15 @@ from core.latex import (common_denom, frac, one_minus_pow, poly_latex,
                          render_eleventh_poly, render_twelfth_poly,
                          render_thirteenth_poly, render_fourteenth_poly,
                          render_fifteenth_poly, render_sixteenth_poly,
+                         render_seventeenth_poly,
                          var_pow, wrap_poly)
 from core.nonnegative import (check_cubic, check_linear, check_quadratic,
                               check_quartic, check_quintic, check_sixth,
                               check_seventh, check_eighth, check_ninth,
                               check_tenth, check_eleventh, check_twelfth,
                               check_thirteenth, check_fourteenth,
-                              check_fifteenth, check_sixteenth)
+                              check_fifteenth, check_sixteenth,
+                              check_seventeenth)
 from core.solver import TypeSpec
 from core.integrals.exp_trig import make_assistant
 from core.integrals.lnq_base import make_lnq_base_assistant
@@ -43,6 +45,7 @@ from core.integrals.lnq_thirteenth import make_lnq_thirteenth_assistant
 from core.integrals.lnq_fourteenth import make_lnq_fourteenth_assistant
 from core.integrals.lnq_fifteenth import make_lnq_fifteenth_assistant
 from core.integrals.lnq_sixteenth import make_lnq_sixteenth_assistant
+from core.integrals.lnq_seventeenth import make_lnq_seventeenth_assistant
 
 
 def _values(coeffs: dict) -> list:
@@ -882,4 +885,64 @@ lnq16_spec = TypeSpec(
     # 2026-12-12 实测三界（>1/353、<1/352、>1/354）首个可行组合均为 m=1,n=36
     # （n=15 为 m=4,n=30，可行域继续向高 n 推移）；取 40 留余量。
     max_order=40,
+)
+
+
+# ---------- ln_q_seventeenth：(ln q)^17 幂型（文章第 8 型，n=17 原型） ----------
+#
+# 核 ∫₀¹ x^m(1-x)^n(a+bx+…+rx¹⁷)·ln¹⁶(1+(q-1)x)/(1+(q-1)x) dx，
+# 结果为 1、ln q、…、(ln q)¹⁷ 的有理线性组合；
+# 十七次多项式在 [0,1] 恒非负由 Bernstein 十七次系数准则判定。仅落地 q>1、n=17 原型。
+
+def _lnq17_integrand(x, m: int, n: int, coeffs: dict, q: sp.Rational,
+                     s: int = 1) -> sp.Expr:
+    a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr = _values(coeffs)
+    inner = 1 + (q - 1) * x
+    return (x ** m * (1 - x) ** n
+            * (a + b * x + c * x ** 2 + d * x ** 3 + e * x ** 4 + f * x ** 5
+               + g * x ** 6 + h * x ** 7 + i * x ** 8 + j * x ** 9
+               + k * x ** 10 + l * x ** 11 + mm * x ** 12 + nn * x ** 13
+               + oo * x ** 14 + pp * x ** 15 + qq * x ** 16 + rr * x ** 17)
+            * sp.log(inner) ** 16 / inner)
+
+
+def _lnq17_nonnegative(coeffs: dict) -> bool:
+    a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr = _values(coeffs)
+    return check_seventeenth(a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr)
+
+
+def _lnq17_render(m: int, n: int, coeffs: dict, q: sp.Rational,
+                  s: int = 1) -> str:
+    a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr = _values(coeffs)
+    poly, denom, gfac = render_seventeenth_poly(
+        a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr)
+    poly_part = "" if poly == "1" else wrap_poly(poly)
+    inner = f"1+{sp.latex(q - 1)}x" if q - 1 != 1 else "1+x"
+    num = f"{var_pow(m)}{one_minus_pow(n)}{poly_part}\\ln^{{16}}({inner})"
+    den = f"{denom}({inner})" if denom > 1 else inner
+    out = frac(num, den)
+    return f"{gfac}{out}" if gfac > 1 else out
+
+
+lnq17_spec = TypeSpec(
+    name="ln_q_seventeenth",
+    n_vars=18,
+    constant=lambda q: sp.log(q) ** 17,
+    basis=lambda q: [sp.log(q), sp.log(q) ** 2, sp.log(q) ** 3,
+                     sp.log(q) ** 4, sp.log(q) ** 5, sp.log(q) ** 6,
+                     sp.log(q) ** 7, sp.log(q) ** 8, sp.log(q) ** 9,
+                     sp.log(q) ** 10, sp.log(q) ** 11, sp.log(q) ** 12,
+                     sp.log(q) ** 13, sp.log(q) ** 14, sp.log(q) ** 15,
+                     sp.log(q) ** 16, sp.log(q) ** 17],
+    integrand=_lnq17_integrand,
+    nonnegative=_lnq17_nonnegative,
+    render_integrand=_lnq17_render,
+    power_role="argument",
+    constant_latex=lambda q: f"(\\ln {sp.latex(q)})^17",
+    integral_assistant=make_lnq_seventeenth_assistant(),
+    # 2026-12-13 实测 q=2 三界（>1/509 紧下、<1/508 紧上、>1/510 宽松下）首个可行
+    # 组合均为 m=1,n=39（n=16 为 m=1,n=36，可行域仅小幅高移），等式严格为 0 +
+    # Bernstein 非负双校验通过；冷启动首条约 82s、缓存预热后约 28s。取 43
+    # （首可行 n=39 +4 余量，同 n16 的 36→40 口径）。
+    max_order=43,
 )
