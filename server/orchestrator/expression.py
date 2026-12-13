@@ -49,7 +49,7 @@ FUNC_ALIASES: dict[str, str] = {
 
 # 排版归一化时需要去掉的 LaTeX 反斜杠
 _LATEX_NAMES = ["pi", "ln", "sin", "cos", "sinh", "cosh", "arsinh", "asinh",
-                "arcsin", "arccos", "zeta", "psi", "ein", "li2"]
+                "arcsin", "arccos", "zeta", "psi", "ein", "li2", "erf"]
 
 
 @dataclass
@@ -873,6 +873,28 @@ def _match_ei(s: str) -> Leaf | None:
     return None
 
 
+def _match_erf(s: str) -> Leaf | None:
+    """erf(q) 误差函数：erf/Erf/ERF/误差函数，带有理正自变量 q，归约到链叶子 ``erf_q``。
+
+    erf(q)=ERFPI(q)/√π（ERFPI=√π·erf，高斯积分原子），由
+    ``decompose._erf_plan`` 走“ERFPI 下界 + π 上界”平方有理链，不注册独立
+    erf 规格、不占链叶子之外的类型计数（erfpi_q 是注册基本型）。须在通用
+    ``_match_func`` 之前注册（erf 不在 FUNC_ALIASES，此处显式识别）。
+    """
+    m = re.fullmatch(
+        rf"(?:({_RATIONAL_RE})\s*)?"
+        rf"(?:erf|误差函数)\s*\(?\s*"
+        rf"({_RATIONAL_RE})\s*\)?",
+        s, flags=re.IGNORECASE,
+    )
+    if m:
+        coef, q = m.group(1) or "1", m.group(2)
+        latex = f"erf({q})" if coef == "1" else f"{coef}·erf({q})"
+        return Leaf(kind="func", type_name="erf_q", coefficient=coef, arg=q,
+                    latex=latex)
+    return None
+
+
 def _match_gauss(s: str) -> Leaf | None:
     """高斯常数 G=ϖ/π=0.8346…：G / gauss / 高斯常数 写法。
 
@@ -948,6 +970,7 @@ def _match_leaf(s: str) -> Leaf | None:
             or _match_ci(stripped)
             or _match_e1(stripped)
             or _match_ei(stripped)
+            or _match_erf(stripped)
             or _match_func(stripped)
             or _match_gamma(stripped) or _match_golden(stripped)
             or _match_varpi(stripped) or _match_gauss(stripped)

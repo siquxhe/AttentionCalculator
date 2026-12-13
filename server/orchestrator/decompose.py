@@ -1603,6 +1603,129 @@ def _e1ei_plan(leaf: Leaf, op: str, r_str: str, raw: str,
                 sub_goals=goals, inference=inference, chain=chain)
 
 
+# erf 链的 π 有理上界：采用文档 4.4 勘误指定的经典证书
+# ∫₀¹ x⁴(1−x)⁴/(1+x²) dx = 22/7 − π（pi 规格 order=6 即出证）。
+# 贴近 erf(q) 真值的紧 r 若 22/7 余量不足，规划器诚实 deferred；后续可在此追加
+# 更紧的 π 收敛分数（333/106、355/113）并由 pi 规格 + 链级升阶出证。
+_ERF_PI_UPPER_LADDER = ("22/7",)
+
+
+def _erf_numeric(qpos: str, registry: dict | None):
+    """erf 链选界数值 ``(E0=√π·erf(q), π)``，仅用于挑有理界，不进入证明判定。"""
+    try:
+        import mpmath as mp
+        qq = float(parse_rational(qpos))
+        e0 = float(mp.sqrt(mp.pi) * mp.erf(mp.mpf(qq)))
+        if registry is not None:
+            pi0 = float(sp.N(registry["pi"].constant(sp.Rational(1))))
+        else:
+            pi0 = float(mp.pi)
+        return e0, pi0
+    except Exception:
+        return None
+
+
+def _erf_plan(leaf: Leaf, op: str, r_str: str, raw: str,
+              registry: dict | None) -> Plan:
+    """erf(q) 平方有理链（型 45）：``erf(q)=ERFPI(q)/√π``，``ERFPI=√π·erf``。
+
+    仅支持下界 ``erf(q)>r``（q>0、r>0）：先由 erfpi_q 高斯核证 ``ERFPI(q)>A``，
+    再由 pi 规格证 ``π<P``；两正数相除并平方去根号，``A²>r²·P`` 即得
+    ``erf(q)>A/√P>r``。上界方向 ``erf(q)<r`` 需带 −ERFPI 矩的互补高斯核，
+    本期诚实 deferred（同文档 4.3 第 5 条）。
+    """
+    # 函数叶子带非 1 有理系数：k·erf(q) ? r ⟺ erf(q) ? r/k（k>0）；k<0 翻号。
+    adj = _normalize_func_coef(leaf, op, r_str)
+    if adj is None:
+        return _deferred(raw, "erf 叶子系数为 0，不等式退化。")
+    op, r_str = adj
+
+    q = leaf.arg
+    if parse_rational(q) <= 0:
+        return _deferred(raw, "erf 链当前仅支持 q>0（q≤0 时 ERFPI 与 erf 符号翻转，待扩展）。")
+    if op != ">":
+        return _deferred(raw, "erf(q)<r 上界方向需带 −ERFPI 矩的互补高斯核，当前仅落地下界 erf(q)>r。")
+    r = parse_rational(r_str)
+    if r <= 0:
+        return _deferred(raw, "erf 链当前仅支持正有理右端 r>0（r≤0 可由 erf(q)>0 直接得到，待补平凡路径）。")
+
+    nums = _erf_numeric(q, registry)
+    if nums is None:
+        return _deferred(raw, "erf 链选界数值估计失败（ERFPI/π）。")
+    E0, pi0 = nums
+    erf0 = E0 / (pi0 ** 0.5)
+    if not (float(r) < erf0):
+        return _deferred(raw, f"有理界 {r_str} 不落在 erf({q}) 下界一侧（erf({q})≈{erf0:.6f}）。")
+
+    # 选 P（π 上界，宽松→紧）与 A（ERFPI 下界）。A 取在链阈值 r√P 之上、真值
+    # E0 之下的安全窗内；浮点仅用于选窗，merge_chain 再用精确有理 A²>r²P 复核。
+    chosen = None
+    for P_str in _ERF_PI_UPPER_LADDER:
+        P = parse_rational(P_str)
+        if not (float(P) > pi0 + 1e-12):
+            continue  # 必须是 π 的真上界
+        threshold = float(r) * (float(P) ** 0.5)
+        # (链侧余量 δ, ERFPI 真值侧余量 ε)：先试紧窗（覆盖更接近真值的 r），
+        # 再放宽（erfpi 求解更易）。
+        for delta, eps in ((0.005, 0.01), (0.01, 0.02),
+                           (0.02, 0.04), (0.03, 0.06)):
+            lo = threshold * (1 + delta)
+            hi = E0 * (1 - eps)
+            if lo >= hi:
+                continue
+            A = middle_rational(lo, hi)
+            if A is None or float(A) <= 0 or float(A) >= E0:
+                continue
+            if A ** 2 <= r ** 2 * P:
+                continue  # 精确有理复核：链充分条件必须成立
+            chosen = (P_str, P, A)
+            break
+        if chosen is not None:
+            break
+
+    if chosen is None:
+        return _deferred(
+            raw,
+            "选不出同时满足 ERFPI(q)>A、π<P 且 A²>r²P 的有理界"
+            "（可放宽 r；贴近 erf(q) 的紧 r 需更紧 π 上界与更高 max_order）。")
+
+    P_str, P, A = chosen
+    qstr = str(parse_rational(q))
+    g_erf = SubGoal(
+        request={"type": "erfpi_q", "power": qstr, "comparison": ">",
+                 "rational": str(A)},
+        note=f"ERFPI({qstr})=√π·erf({qstr}) 下界 {A}（高斯核积分）")
+    g_pi = SubGoal(
+        request={"type": "pi", "power": "1", "comparison": "<",
+                 "rational": P_str},
+        note=f"π 上界 {P_str}（既有 pi 规格），故 √π<√{P_str}")
+    goals = [g_erf, g_pi]
+
+    relation = (
+        f"ERFPI({qstr})>{sp.latex(A)}，π<{P_str} ⟹ "
+        f"erf({qstr})=ERFPI/√π>{sp.latex(A)}/√{P_str}；"
+        f"A²={sp.latex(A ** 2)} > r²·{P_str}={sp.latex(r ** 2 * P)}，"
+        f"故 erf({qstr})>{r_str}")
+    inference = (
+        f"由高斯核积分证 ERFPI({qstr})>{sp.latex(A)}，由 pi 规格证 π<{P_str}；"
+        f"两正数相除并平方去根号，A²>r²·{P_str} 给出 erf({qstr})>{r_str}。")
+
+    chain = {
+        "family": "erf",
+        "op": op,
+        "r": str(r),
+        "q": qstr,
+        "A": str(A),
+        "P": P_str,
+        "target_latex": f"\\operatorname{{erf}}({qstr})",
+        "terms": [{"goal": 0, "atom": "erfpi_q", "power": qstr, "weight": "1"},
+                  {"goal": 1, "atom": "pi", "power": "1", "weight": "1"}],
+        "relation": relation,
+    }
+    return Plan(status="decomposed", kind="chain", raw=raw,
+                sub_goals=goals, inference=inference, chain=chain)
+
+
 def _ln_a_plan(raw: str, registry: dict | None) -> Plan:
     """ln A / ζ′(2)/ζ(2) 递延链规划（结构已结构化，端到端仍阻塞在上游矩空间）。
 
@@ -1713,6 +1836,14 @@ def decompose(text: str, registry: dict | None = None) -> Plan:
     if rf is not None and rf.type_name in ("e1_q", "ei_q") \
             and lf is not None and lf.is_rational():
         return _e1ei_plan(rf, _flip(op), lf.arg, text, registry)
+
+    # erf 平方有理链：erf(q)=ERFPI(q)/√π（ERFPI 高斯核下界 + π 上界），仅下界
+    if lf is not None and lf.type_name == "erf_q" \
+            and rf is not None and rf.is_rational():
+        return _erf_plan(lf, op, rf.arg, text, registry)
+    if rf is not None and rf.type_name == "erf_q" \
+            and lf is not None and lf.is_rational():
+        return _erf_plan(rf, _flip(op), lf.arg, text, registry)
 
     # ϖ 上界：ϖ < r / r > ϖ → π/ϖ 双基准核（须在通用 lemniscate basic 之前拦截）
     varpi_upper = _varpi_upper_subgoal(lf, rf, op)

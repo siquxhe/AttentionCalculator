@@ -39,6 +39,7 @@ from .ein import ein_q_spec, ein_q_upper_spec
 from .li2 import li2_q_spec, li2_q_upper_spec
 from .si import si_q_spec, si_q_upper_spec
 from .cin import cin_q_spec, cin_q_upper_spec
+from .erf import erfpi_q_spec
 
 REGISTRY = {
     "pi": pi_spec,
@@ -158,4 +159,5 @@ REGISTRY = {
     "si_q_upper": si_q_upper_spec,
     "cin_q": cin_q_spec,
     "cin_q_upper": cin_q_upper_spec,
+    "erfpi_q": erfpi_q_spec,
 }

@@ -2,7 +2,7 @@
 
 本文件描述仓库内**本地确定性求解核心** `server/` 的对外契约：输入一条「常数/函数 vs 有理数」的不等式，返回恒非负定积分证明的 LaTeX。核心**没有 HTTP 服务**，通过 Python 函数工具、编排层 CLI 或求解器 CLI 调用。
 
-> `scripts/remote_client.py` 是旧 29 类词表的**本地兼容客户端**：保留旧 CLI 形状与 `$$…$$` 输出，但进程内调用本仓 `server/` 117 类核心，不含 HTTP 代码、不访问 `zhuyidao.net`。旧 29 类到本地 117 类的逐键映射与覆盖审计见[附录 A](#附录-a旧-29-类词表到本地-117-类的兼容映射与覆盖审计)。
+> `scripts/remote_client.py` 是旧 29 类词表的**本地兼容客户端**：保留旧 CLI 形状与 `$$…$$` 输出，但进程内调用本仓 `server/` 118 类核心，不含 HTTP 代码、不访问 `zhuyidao.net`。旧 29 类到本地 118 类的逐键映射与覆盖审计见[附录 A](#附录-a旧-29-类词表到本地-118-类的兼容映射与覆盖审计)。
 
 ---
 
@@ -27,9 +27,9 @@
 
 ## 2. 支持的类型
 
-### 2.1 117 个基本型（结构化 `type` 枚举）
+### 2.1 118 个基本型（结构化 `type` 枚举）
 
-权威来源：`server/orchestrator/schema.py::SUPPORTED_TYPES` 与 `server/specs/registry.py::REGISTRY`。二者机器核对均为 **117 项、集合相等、无重复**。结构化请求的 `type` 必须取自下表（顺序即 `SUPPORTED_TYPES` 顺序）：
+权威来源：`server/orchestrator/schema.py::SUPPORTED_TYPES` 与 `server/specs/registry.py::REGISTRY`。二者机器核对均为 **118 项、集合相等、无重复**。结构化请求的 `type` 必须取自下表（顺序即 `SUPPORTED_TYPES` 顺序）：
 
 ```text
 pi, e, e_q, e_pi, e_sin_q, e_cos_q,
@@ -48,7 +48,7 @@ zeta75, zeta77, zeta79, zeta81, zeta83, zeta85, zeta87, zeta89, zeta91,
 zeta93, zeta95, zeta97, zeta99, zeta101, zeta103, zeta105, zeta107,
 zeta109, zeta111, zeta113, zeta115, zeta117, zeta119, zeta121, zeta123, zeta125,
 catalan, pi_n, psi13, pow_q, gamma, golden, lemniscate, pi_over_varpi,
-ein_q, ein_q_upper, li2_q, li2_q_upper, si_q, si_q_upper, cin_q, cin_q_upper
+ein_q, ein_q_upper, li2_q, li2_q_upper, si_q, si_q_upper, cin_q, cin_q_upper, erfpi_q
 ```
 
 ### 2.2 类型含义与 `power` / `power2` 角色
@@ -87,11 +87,12 @@ ein_q, ein_q_upper, li2_q, li2_q_upper, si_q, si_q_upper, cin_q, cin_q_upper
 | 二重对数族 | `li2_q` / `li2_q_upper` | Li₂(q)=∫₀¹−ln(1−qx)/x dx=Σ q^k/k²（0<q<1）。`li2_q` 为下界核 `ln(1/(1−qx))`（1/x 矩 +Li₂，证 `Li₂(q)>r`）；`li2_q_upper` 为上界辅助核 `qx/(1−qx)+ln(1−qx)`（1/x 矩 −Li₂−ln(1−q)，证 `Li₂(q)<r`，decompose 自动路由，`power`=q；上界核散文曾误写 `−ln`，以 worked example 的 `+ln` 为准） |
 | 正弦积分族 | `si_q` / `si_q_upper` | Si(q)=∫₀¹ sin(qx)/x dx（q>0；q<0 由奇性 Si(−q)=−Si(q) 翻转）。`si_q` 为下界核 `sin(qx)`（1/x 矩 +Si，证 `Si(q)>r`）；`si_q_upper` 为上界辅助核 `qx−sin(qx)`（1/x 矩 q−Si，证 `Si(q)<r`，decompose 自动路由，`power`=q；n_vars=4，u 槽固定 1，三次分子非负） |
 | 余弦积分族 | `cin_q` / `cin_q_upper` | Cin(q)=∫₀¹(1−cos(qx))/x dx（q>0；q<0 由偶性 Cin(−q)=Cin(q)）。`cin_q` 为下界核 `1−cos(qx)`（1/x 矩 +Cin，证 `Cin(q)>r`）；`cin_q_upper` 为上界辅助核 `q²x²/2−1+cos(qx)`（1/x 矩 q²/4−Cin，证 `Cin(q)<r`，decompose 自动路由，`power`=q；n_vars=4，u 槽固定 1，三次分子非负）。Ci(q)=γ+ln q−Cin(q) 走加法链（见 2.3 `ci_q`） |
+| 高斯误差函数族 | `erfpi_q` | ERFPI(q)=√π·erf(q)=2q∫₀¹e^{−q²x²}dx（q>0）。高斯矩 J_k 只张成 {ERFPI(q), e^{−q²}, 1}，n_vars=3（a/b/c 二次多项式，`check_quadratic` 非负）；`erfpi_q` 为下界核，证 `ERFPI(q)>r`，`power`=q。用户态 `erf(q)` 走 `erf_q` 链叶子平方有理链（见 2.3）；上界方向待补 |
 |  | `pow_q` | 有理幂 q1^{q2}（q1>1、q2>0，双参数）；`power`=q1，`power2`=q2 |
 
 > 各类型逐条中文说明另见 `server/orchestrator/schema.py::TYPE_DESCRIPTIONS`；架构与已接入清单见 `server/README.md`。
 
-### 2.3 八个链式叶子（不进注册表枚举）
+### 2.3 九个链式叶子（不进注册表枚举）
 
 下列叶子**不是** `SUPPORTED_TYPES` 成员，不能作为结构化 `type` 直接调用 `solve_basic_inequality`（否则 `unsupported_type`）；它们由自由文本识别 + 分解规划拆成基本型子目标，再经链式合并出证：
 
@@ -104,6 +105,7 @@ ein_q, ein_q_upper, li2_q, li2_q_upper, si_q, si_q_upper, cin_q, cin_q_upper
 | `ln_pi` | ln 严格递增，π 端点界经 ln 单调传递 | `ln_q` 子目标（如 11/10 < ln π < 7/6） |
 | `ci_q` | Ci(q) = γ + ln q − Cin(q)（q>0） | γ 包络矩（analytic 包络步 + `ln(k+1)` 残差）+ `ln_q`（q=1 时 ln1=0 省略）+ `cin_q`/`cin_q_upper`（Cin 权重 −1） |
 | `e1_q` / `ei_q` | E1(q) = Ein(q) − ln q − γ（q>0，系数 +1,−1,−1）；Ei(q) = −Ein(−q) + ln(−q) + γ（q<0，系数 −1,+1,+1，令 Q=−q>0） | γ 包络矩（analytic 包络步 + `ln(k+1)` 残差）+ `ln_q`（Q=1 时 ln1=0 省略）+ `ein_q`/`ein_q_upper`（按链内系数 ±1 加权）；`ein_q` 下界核紧界需高 `max_order`（n≈19），`execute_plan` 对链上失败子目标自动升阶到 20 重试一次 |
+| `erf_q` | erf(q)=ERFPI(q)/√π（ERFPI=√π·erf），仅下界 erf(q)>r（q>0、r>0） | `erfpi_q`（ERFPI>A）+ `pi`（π<P，经典 22/7 证书）；全有理充分条件 A²>r²·P，`merge_chain` 的 `erf` 家族平方复核；支持右翻与 k·erf 系数归约。上界 erf(q)<r（需 −ERFPI 互补高斯核）、q≤0、贴真值紧 r 诚实 deferred |
 
 调用方式：`agent.py --text "..."`，或 `decompose_inequality` 后 `execute_plan`。注意 `psi13` 是**已注册基本型**（可直接求解），不在此列。
 
@@ -136,9 +138,9 @@ weight       # 合并到单条积分时的有理权重（缺省 "1"）
 analytic     # true 表示包络矩解析中间步，不交积分求解
 ```
 
-### 2.5 旧 29 类词表 → 本地 117 类兼容映射
+### 2.5 旧 29 类词表 → 本地 118 类兼容映射
 
-`scripts/remote_client.py` 接受上游旧客户端的全部 29 个 `type` 并在进程内路由到本地核心；结构化 `type`（`REQUEST_SCHEMA`）仍只认 117 个规范键。覆盖审计（2026-12-12，机器核对 `SUPPORTED_TYPES`=109 与旧 29 类清单）结论：旧 29 类的标准请求（裸常数 `power=1`）在本地核心上**全部可解**，其中 25 个为同名精确键，4 个为别名；带非 1 系数的 `varpi` 比较（如 `2ϖ<6` ⇔ `ϖ<3`）也已在 parser 统一归一化（`c·ϖ ? r` ⇔ `ϖ ? r/c`，`power` 归 1、右端除以 c），不再返回 `unsupported_type`。（2026-12-13 新增 `ein_q`/`ein_q_upper` 双规格后规范键为 111，同日再增 `li2_q`/`li2_q_upper` 后为 113，再增 `si_q`/`si_q_upper` 后为 115，再增 `cin_q`/`cin_q_upper` 后为 117；上句 `SUPPORTED_TYPES`=109 为 2026-12-12 审计当时的机器核对值。）
+`scripts/remote_client.py` 接受上游旧客户端的全部 29 个 `type` 并在进程内路由到本地核心；结构化 `type`（`REQUEST_SCHEMA`）仍只认 118 个规范键。覆盖审计（2026-12-12，机器核对 `SUPPORTED_TYPES`=109 与旧 29 类清单）结论：旧 29 类的标准请求（裸常数 `power=1`）在本地核心上**全部可解**，其中 25 个为同名精确键，4 个为别名；带非 1 系数的 `varpi` 比较（如 `2ϖ<6` ⇔ `ϖ<3`）也已在 parser 统一归一化（`c·ϖ ? r` ⇔ `ϖ ? r/c`，`power` 归 1、右端除以 c），不再返回 `unsupported_type`。（2026-12-13 新增 `ein_q`/`ein_q_upper` 双规格后规范键为 111，同日再增 `li2_q`/`li2_q_upper` 后为 113，再增 `si_q`/`si_q_upper` 后为 115，再增 `cin_q`/`cin_q_upper` 后为 117，再增 `erfpi_q` 后为 118；上句 `SUPPORTED_TYPES`=109 为 2026-12-12 审计当时的机器核对值。）
 
 **25 个同名直连键**（旧键即本地规范键，参数语义不变）：
 
@@ -171,7 +173,7 @@ artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `type` | string（enum = 117 个基本型） | 是 | 见 2.1；链式叶子与复合式不走此字段 |
+| `type` | string（enum = 118 个基本型） | 是 | 见 2.1；链式叶子与复合式不走此字段 |
 | `power` | string | 是 | 系数或第一自变量 `q1`，整数或分数（如 `"1"`、`"8"`、`"3/2"`）；无系数填 `"1"` |
 | `power2` | string | 否 | 第二自变量 `q2`，仅双参数类型 `e_sin_q`/`e_cos_q`/`pow_q` 使用 |
 | `comparison` | string（`">"` / `"<"`） | 是 | 不等号方向 |
@@ -190,7 +192,7 @@ artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi
 | 工具 | 参数 | 返回 |
 | --- | --- | --- |
 | `solve_basic_inequality` | `type, power, comparison, rational, power2=None, target=None, max_order=6` | 单条求解结果 dict（见 5.1）；`target` 为链式子目标内部多基准目标，通常由 `execute_plan` 传入；`max_order` 为幂次暴力搜索上限（`pi_over_varpi` 的闭式引导证书不受此限，可直出 m≤500 的高 m 紧上界，候选仍过非负+等式校验） |
-| `list_supported_types` | 无 | `{"supported": [{"type": str, "description": str}, …]}`（117 项，含中文说明） |
+| `list_supported_types` | 无 | `{"supported": [{"type": str, "description": str}, …]}`（118 项，含中文说明） |
 | `decompose_inequality` | `expression: str` | `Plan.to_dict()`（见 2.4） |
 | `execute_plan` | `goals: list[dict], plan: dict \| None = None, max_order=6` | 见 5.4；pair/ratio 候选界重试时返回 `pair_retry` |
 
@@ -217,7 +219,7 @@ python server/cli.py --type e --power 9 --comparison "<" --rational 25 --max-ord
 
 | 参数 | 必填 | 默认 | 说明 |
 | --- | --- | --- | --- |
-| `--type` | 是 | — | 117 个基本型之一 |
+| `--type` | 是 | — | 118 个基本型之一 |
 | `--power` | 是 | — | 系数或自变量 `q` |
 | `--comparison` | 是 | — | `>` 或 `<` |
 | `--rational` | 是 | — | 右端有理数 |
@@ -240,7 +242,7 @@ python scripts/remote_client.py --type gauss --power 1 --comparison ">" --ration
 
 | 参数 | 必填 | 默认 | 说明 |
 | --- | --- | --- | --- |
-| `--type` | 是 | — | 117 个规范键之一，或旧 29 类键（见 2.5 映射） |
+| `--type` | 是 | — | 118 个规范键之一，或旧 29 类键（见 2.5 映射） |
 | `--power` | 是 | — | 系数 / 自变量 `q` / 角度制度数 `d` |
 | `--comparison` | 是 | — | `>` 或 `<` |
 | `--rational` | 是 | — | 右端有理数 |
@@ -305,7 +307,7 @@ python scripts/remote_client.py --type gauss --power 1 --comparison ">" --ration
 
 | `error` | 触发位置 / 含义 |
 | --- | --- |
-| `unsupported_type` | `type` 不在 117 注册表（含把链式叶子当结构化 `type` 传入） |
+| `unsupported_type` | `type` 不在 118 注册表（含把链式叶子当结构化 `type` 传入） |
 | `bad_argument` | 缺必填字段、`power`/`rational` 不可解析、`comparison` 非法 |
 | `no_nonnegative_polynomial` | 幂次上限内未找到恒非负多项式；原方向会先自动翻转重试，翻转仍失败才抛出 |
 | `solver_timeout` | 符号积分 / 幂次搜索超时，或符号积分失败 |
@@ -342,9 +344,9 @@ python scripts/remote_client.py --type gauss --power 1 --comparison ">" --ration
 
 ---
 
-## 附录 A：旧 29 类词表到本地 117 类的兼容映射与覆盖审计
+## 附录 A：旧 29 类词表到本地 118 类的兼容映射与覆盖审计
 
-上游旧版客户端（`scripts/remote_client.py` 的前身）是调用 `http://zhuyidao.net`（现 308 跳转 `https://`）的 HTTP 瘦客户端，线上首页标题为「共 29 种类型」。2026-12-12 起，本仓把该脚本**整体改写为进程内调用本地 `server/` 117 类核心的兼容客户端**：全部 `urllib`/HTTP/`--base-url`/客户端翻转逻辑已删除。外部旧服务端不在本仓、也无法由本仓删除，但其旧词表在本地核心上已全部覆盖，故按「本地已覆盖即删除旧 HTTP 路径与远程专属文档、未覆盖的请求级缺口在核心补齐」的原则处理。
+上游旧版客户端（`scripts/remote_client.py` 的前身）是调用 `http://zhuyidao.net`（现 308 跳转 `https://`）的 HTTP 瘦客户端，线上首页标题为「共 29 种类型」。2026-12-12 起，本仓把该脚本**整体改写为进程内调用本地 `server/` 118 类核心的兼容客户端**：全部 `urllib`/HTTP/`--base-url`/客户端翻转逻辑已删除。外部旧服务端不在本仓、也无法由本仓删除，但其旧词表在本地核心上已全部覆盖，故按「本地已覆盖即删除旧 HTTP 路径与远程专属文档、未覆盖的请求级缺口在核心补齐」的原则处理。
 
 旧远程 29 类权威清单（线上激活的 `data-value`，含 `varpi`/`gauss`/角度制）：
 
@@ -364,15 +366,15 @@ gamma, golden, catalan, zeta3, e_pi, varpi, gauss
 - **25 个同名精确键**：`pi, e, pi_n, e_q, ln_q, ln_q_square, sin_q, cos_q, tan_q, cot_q, sin_pi_q, cos_pi_q, arctan_q, arccot_q, sinh_q, cosh_q, tanh_q, coth_q, artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi`，在本地注册表中直接存在，`remote_client.py` 透传。
 - **4 个别名**：`sin_q_degree` / `cos_q_degree`（度数→`sin_pi_q` / `cos_pi_q`，`q=d/180`）、`varpi`（`>`→`lemniscate`，`<`→`pi_over_varpi` 并转方向；支持任意正有理系数 `c·ϖ?r ⇔ ϖ?r/c`）、`gauss`（`decompose` ratio + `execute_plan` 双目标），路由见 2.5。显式 `π/ϖ>π/r` 比值文本由 `decompose._pi_over_varpi_plan` 约去 π 后归到同一对核。
 - **请求级缺口已补齐**：`sin_q_degree 30 < 1`（有理主常数欠定系统）与 `gauss 1 > 4/5`（紧中间界）两个旧服务可成功、本地原先失败的请求，分别由 `core/solver.py` 与 `orchestrator/tools.py` 的修复覆盖，并由 `server/tests/test_sin_pi.py::test_standard_angle_rational_constant`、`server/tests/test_lemniscate.py::test_gauss_ratio_tight_lower_execute` 锁定。
-- 线上旧后端实测拒绝的 `arsinh_q`、`arcosh_q`、`zeta5`、`lemniscate`、`pi_over_varpi` 等键，本地 117 类核心均支持；这些不是旧 29 类词表成员，直接用规范键。
+- 线上旧后端实测拒绝的 `arsinh_q`、`arcosh_q`、`zeta5`、`lemniscate`、`pi_over_varpi` 等键，本地 118 类核心均支持；这些不是旧 29 类词表成员，直接用规范键。
 
-合规说明：本仓**不调用** `zhuyidao.net` 等外部旧服务，也不逆向、抓取或复制其服务端私有系数表 / 搜索表 / 求解代码；所有模板与系数来自公开教程，符号积分在本地现场计算。外部服务是否继续运行与本仓无关；若将来要把本地 117 类通过 HTTP 暴露，需在 `server/` 之外另写适配层并部署（当前仓库无任何 Flask/FastAPI/`http.server` 服务）。
+合规说明：本仓**不调用** `zhuyidao.net` 等外部旧服务，也不逆向、抓取或复制其服务端私有系数表 / 搜索表 / 求解代码；所有模板与系数来自公开教程，符号积分在本地现场计算。外部服务是否继续运行与本仓无关；若将来要把本地 118 类通过 HTTP 暴露，需在 `server/` 之外另写适配层并部署（当前仓库无任何 Flask/FastAPI/`http.server` 服务）。
 
 ---
 
 ## 附录 B：测试与进一步阅读
 
-- 测试：`server/tests/` 下共 **52 个** `test_*.py`（另有辅助模块 `_integral.py`，不计入；#169–#175 陆续增 `test_ein`/`test_li2`/`test_si`/`test_cin`/`test_ci`/`test_e1_ei`）。设置 `PYTHONPATH=server` 后运行，例如：
+- 测试：`server/tests/` 下共 **53 个** `test_*.py`（另有辅助模块 `_integral.py`，不计入；#169–#175 陆续增 `test_ein`/`test_li2`/`test_si`/`test_cin`/`test_ci`/`test_e1_ei`/`test_erf`）。设置 `PYTHONPATH=server` 后运行，例如：
 
   ```powershell
   $env:PYTHONPATH='server'

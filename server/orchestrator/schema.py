@@ -110,6 +110,7 @@ SUPPORTED_TYPES = [
     "si_q_upper",
     "cin_q",
     "cin_q_upper",
+    "erfpi_q",
 ]
 
 # 文本里出现的常数写法 -> 内部类型名（自然语言解析目前仅覆盖 pi/e）
@@ -241,6 +242,7 @@ TYPE_DESCRIPTIONS: dict[str, str] = {
     "si_q_upper": "Si(q) 上界辅助核（qx−sin(qx)，其 1/x 矩为 q−Si(q)）；Si(q)<r 由 decompose 路由到此",
     "cin_q": "Cin(q) 余弦积分（q>0，∫₀¹(1−cos(qx))/x dx，下界核 1−cos(qx)）与有理数比较",
     "cin_q_upper": "Cin(q) 上界辅助核（q²x²/2−1+cos(qx)，其 1/x 矩为 q²/4−Cin(q)）；Cin(q)<r 由 decompose 路由到此",
+    "erfpi_q": "√π·erf(q) 高斯核（q>0，∫₀¹ x^n(1−x)^n(a+bx+cx²)e^{−q²x²}dx，下界核）与有理数比较；erf(q) 经 π 上界平方链由 decompose 路由",
 }
 
 # 工具参数 JSON Schema（function-calling 风格）

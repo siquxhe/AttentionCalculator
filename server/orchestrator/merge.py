@@ -259,6 +259,20 @@ def merge_chain(plan: dict, items: list[dict], registry: dict) -> dict:
             g = R - B
             combo = sE * E + sL * L + sG * g
             verified = bool(combo >= r) if op == ">" else bool(combo <= r)
+    elif family == "erf":
+        # erf(q)=ERFPI(q)/√π（ERFPI=√π·erf）。下界链：ERFPI>A（erfpi_q 下界）、
+        # π<P（pi 上界）；两子目标均为严格界，故 A²≥r²·P 即足以推出 erf(q)>r
+        # （即使平方取等，严格的 ERFPI>A 与 π<P 仍给出严格 >）。
+        q = chain.get("q")
+        A = bound_of("erfpi_q", q, ">")
+        P = bound_of("pi", "1", "<")
+        if A is not None and P is not None:
+            if op == ">":
+                combo = A / sp.sqrt(P)
+                verified = bool(A ** 2 >= r ** 2 * P)
+            else:
+                combo = None
+                verified = False
     else:
         raise ValueError(f"未知链式家族: {family}")
 
