@@ -41,7 +41,8 @@ ZETA_ODD = [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29,
             55, 57, 59, 61, 63, 65, 67, 69, 71, 73, 75, 77,
             79, 81, 83, 85, 87, 89, 91, 93, 95, 97, 99, 101,
             103, 105, 107, 109, 111, 113, 115, 117, 119, 121, 123, 125, 127,
-            129, 131, 133, 135]
+            129, 131, 133, 135,
+            137, 139, 141, 143]
 
 
 def test_registered():
@@ -150,7 +151,7 @@ def test_zeta11_numeric():
 
 
 def test_zeta_high_numeric():
-    """ζ(13)…ζ(135) 核：助手闭式与 mpmath 数值积分对照。
+    """ζ(13)…ζ(143) 核：助手闭式与 mpmath 数值积分对照。
 
     高 s 时 ln^{s-1}x/(1+x²) 在 x=1 附近呈极窄峰、数值尺度达 1e180+，dps=40 的
     mpmath 自适应求积在主项（P=x）上的相对误差随 s 增长（s=131 约 1.9e-8），会
@@ -174,7 +175,9 @@ def test_zeta_high_numeric():
              115: sp.zeta(115), 117: sp.zeta(117), 119: sp.zeta(119),
              121: sp.zeta(121), 123: sp.zeta(123), 125: sp.zeta(125),
              127: sp.zeta(127), 129: sp.zeta(129), 131: sp.zeta(131),
-             133: sp.zeta(133), 135: sp.zeta(135)}
+             133: sp.zeta(133), 135: sp.zeta(135),
+             137: sp.zeta(137), 139: sp.zeta(139), 141: sp.zeta(141),
+             143: sp.zeta(143)}
     for s, Z in zetas.items():
         cases = [
             (x * (a + b * x ** 2), 1, 0),
@@ -189,7 +192,7 @@ def test_zeta_high_numeric():
             num = mp.quad(f, [0, 1])
             tol = 1e-8 * max(1, abs(num))
             assert abs(closed - num) < tol, f"ζ({s}) 核数值不符: {closed} vs {num}"
-    print("[OK] ζ(13)…ζ(135) 核闭式与数值积分一致")
+    print("[OK] ζ(13)…ζ(143) 核闭式与数值积分一致")
 
 
 def test_catalan_table():
@@ -253,7 +256,7 @@ def test_zeta_text_leaf():
     """自由文本 ζ(s) 叶子识别：覆盖高次续挂（87+）与新批次 111+，偶次不进奇 ζ 工厂。"""
     from orchestrator.expression import parse_side
     for s in (87, 109, 111, 113, 115, 117, 119, 121, 123, 125, 127,
-              129, 131, 133, 135):
+              129, 131, 133, 135, 137, 139, 141, 143):
         for text in (f"ζ({s})", f"zeta{s}"):
             leaf = parse_side(text).as_leaf()
             assert leaf is not None and leaf.type_name == f"zeta{s}", text
