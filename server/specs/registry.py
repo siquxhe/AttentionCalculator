@@ -11,7 +11,7 @@ from .exp_log import (eq_spec, lnq_spec, lnq2_spec, lnq3_spec, lnq4_spec,
                       lnq5_spec, lnq6_spec, lnq7_spec, lnq8_spec, lnq9_spec,
                       lnq10_spec, lnq11_spec, lnq12_spec, lnq13_spec,
                       lnq14_spec, lnq15_spec, lnq16_spec, lnq17_spec,
-                      lnq18_spec, lnq19_spec)
+                      lnq18_spec, lnq19_spec, lnq20_spec)
 from .hyper_trig import cosh_q, cos_q, sinh_q, sin_q
 from .pi import spec as pi_spec
 from .pi_trig import cos_pi_q, sin_pi_q
@@ -79,6 +79,7 @@ REGISTRY = {
     "ln_q_seventeenth": lnq17_spec,
     "ln_q_eighteenth": lnq18_spec,
     "ln_q_nineteenth": lnq19_spec,
+    "ln_q_twentieth": lnq20_spec,
     "sin_q": sin_q,
     "cos_q": cos_q,
     "cos_pi_q": cos_pi_q,

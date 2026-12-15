@@ -20,7 +20,7 @@ from core.latex import (common_denom, frac, one_minus_pow, poly_latex,
                          render_thirteenth_poly, render_fourteenth_poly,
                          render_fifteenth_poly, render_sixteenth_poly,
                          render_seventeenth_poly, render_eighteenth_poly,
-                         render_nineteenth_poly,
+                         render_nineteenth_poly, render_twentieth_poly,
                          var_pow, wrap_poly)
 from core.nonnegative import (check_cubic, check_linear, check_quadratic,
                               check_quartic, check_quintic, check_sixth,
@@ -29,7 +29,7 @@ from core.nonnegative import (check_cubic, check_linear, check_quadratic,
                               check_thirteenth, check_fourteenth,
                               check_fifteenth, check_sixteenth,
                               check_seventeenth, check_eighteenth,
-                              check_nineteenth)
+                              check_nineteenth, check_twentieth)
 from core.solver import TypeSpec
 from core.integrals.exp_trig import make_assistant
 from core.integrals.lnq_base import make_lnq_base_assistant
@@ -50,6 +50,7 @@ from core.integrals.lnq_sixteenth import make_lnq_sixteenth_assistant
 from core.integrals.lnq_seventeenth import make_lnq_seventeenth_assistant
 from core.integrals.lnq_eighteenth import make_lnq_eighteenth_assistant
 from core.integrals.lnq_nineteenth import make_lnq_nineteenth_assistant
+from core.integrals.lnq_twentieth import make_lnq_twentieth_assistant
 
 
 def _values(coeffs: dict) -> list:
@@ -1072,4 +1073,65 @@ lnq19_spec = TypeSpec(
     # 非负双校验通过；冷启动首条约 211s、缓存预热后约 105s/73s，系数约 240–244 位
     # （比 n18 的约 224–230 位更病态）。取 48（首可行 n=44 +4 余量，同 n16/n17/n18 口径）。
     max_order=48,
+)
+
+
+# ---------- ln_q_twentieth：(ln q)^20 幂型（文章第 8 型，n=20 原型） ----------
+#
+# 核 ∫₀¹ x^m(1-x)^n(a+bx+…+ux²⁰)·ln¹⁹(1+(q-1)x)/(1+(q-1)x) dx，
+# 结果为 1、ln q、…、(ln q)²⁰ 的有理线性组合；
+# 二十次多项式在 [0,1] 恒非负由 Bernstein 二十次系数准则判定。仅落地 q>1、n=20 原型。
+
+def _lnq20_integrand(x, m: int, n: int, coeffs: dict, q: sp.Rational,
+                      s: int = 1) -> sp.Expr:
+    a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr, ss, tt, uu = _values(coeffs)
+    inner = 1 + (q - 1) * x
+    return (x ** m * (1 - x) ** n
+            * (a + b * x + c * x ** 2 + d * x ** 3 + e * x ** 4 + f * x ** 5
+               + g * x ** 6 + h * x ** 7 + i * x ** 8 + j * x ** 9
+               + k * x ** 10 + l * x ** 11 + mm * x ** 12 + nn * x ** 13
+               + oo * x ** 14 + pp * x ** 15 + qq * x ** 16 + rr * x ** 17
+               + ss * x ** 18 + tt * x ** 19 + uu * x ** 20)
+            * sp.log(inner) ** 19 / inner)
+
+
+def _lnq20_nonnegative(coeffs: dict) -> bool:
+    a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr, ss, tt, uu = _values(coeffs)
+    return check_twentieth(a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr, ss, tt, uu)
+
+
+def _lnq20_render(m: int, n: int, coeffs: dict, q: sp.Rational,
+                  s: int = 1) -> str:
+    a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr, ss, tt, uu = _values(coeffs)
+    poly, denom, gfac = render_twentieth_poly(
+        a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr, ss, tt, uu)
+    poly_part = "" if poly == "1" else wrap_poly(poly)
+    inner = f"1+{sp.latex(q - 1)}x" if q - 1 != 1 else "1+x"
+    num = f"{var_pow(m)}{one_minus_pow(n)}{poly_part}\\ln^{{19}}({inner})"
+    den = f"{denom}({inner})" if denom > 1 else inner
+    out = frac(num, den)
+    return f"{gfac}{out}" if gfac > 1 else out
+
+
+lnq20_spec = TypeSpec(
+    name="ln_q_twentieth",
+    n_vars=21,
+    constant=lambda q: sp.log(q) ** 20,
+    basis=lambda q: [sp.log(q), sp.log(q) ** 2, sp.log(q) ** 3,
+                     sp.log(q) ** 4, sp.log(q) ** 5, sp.log(q) ** 6,
+                     sp.log(q) ** 7, sp.log(q) ** 8, sp.log(q) ** 9,
+                     sp.log(q) ** 10, sp.log(q) ** 11, sp.log(q) ** 12,
+                     sp.log(q) ** 13, sp.log(q) ** 14, sp.log(q) ** 15,
+                     sp.log(q) ** 16, sp.log(q) ** 17, sp.log(q) ** 18,
+                     sp.log(q) ** 19, sp.log(q) ** 20],
+    integrand=_lnq20_integrand,
+    nonnegative=_lnq20_nonnegative,
+    render_integrand=_lnq20_render,
+    power_role="argument",
+    constant_latex=lambda q: f"(\\ln {sp.latex(q)})^20",
+    integral_assistant=make_lnq_twentieth_assistant(),
+    # 2026-12-16 隔离探针（%TEMP%\zyd_probe_lnq20.py）：松界 r=1/4000 首可行 m=1,n=47，
+    # 冷启动约 254s，21 系数最大约 265 位（比 n19 的约 240–244 位更病态），Bernstein(20)
+    # 非负 + 严格等式双校验通过；符号池 a..u 足够。取 56（首可行 n=47 +9 余量）。
+    max_order=56,
 )

@@ -224,6 +224,17 @@ def check_nineteenth(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, s, t)
     return _bernstein(19, coeffs)
 
 
+def check_twentieth(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, s, t, u) -> bool:
+    """f(x)=a+bx+…+ux²⁰ 在 [0,1] 恒非负（Bernstein 二十次系数充分准则）。
+
+    Bernstein 系数 ``B_k=Σ_{j=0}^k C(k,j)/C(20,j)·a_j``，全非负则多项式在
+    [0,1] 恒非负（充分条件，有理数上比较）。
+    """
+    coeffs = [sp.Rational(v) for v in
+              (a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, s, t, u)]
+    return _bernstein(20, coeffs)
+
+
 def _bernstein(degree: int, coeffs: list[sp.Rational]) -> bool:
     """通用 Bernstein 系数充分准则：各次 Bernstein 系数全非负。"""
     bernstein = []
