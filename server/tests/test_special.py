@@ -45,7 +45,7 @@ ZETA_ODD = [3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29,
             137, 139, 141, 143,
             145, 147, 149, 151,
             153, 155, 157, 159,
-            161, 163, 165, 167]
+            161, 163, 165, 167, 169, 171, 173, 175]
 
 
 def test_registered():
@@ -154,7 +154,7 @@ def test_zeta11_numeric():
 
 
 def test_zeta_high_numeric():
-    """ζ(13)…ζ(167) 核：助手闭式与 mpmath 数值积分对照。
+    """ζ(13)…ζ(175) 核：助手闭式与 mpmath 数值积分对照。
 
     高 s 时 ln^{s-1}x/(1+x²) 在 x=1 附近呈极窄峰、数值尺度达 1e180+，dps=40 的
     mpmath 自适应求积在主项（P=x）上的相对误差随 s 增长（s=131 约 1.9e-8），会
@@ -184,7 +184,7 @@ def test_zeta_high_numeric():
              149: sp.zeta(149), 151: sp.zeta(151),
              153: sp.zeta(153), 155: sp.zeta(155), 157: sp.zeta(157),
              159: sp.zeta(159),
-             161: sp.zeta(161), 163: sp.zeta(163), 165: sp.zeta(165), 167: sp.zeta(167)}
+             161: sp.zeta(161), 163: sp.zeta(163), 165: sp.zeta(165), 167: sp.zeta(167), 169: sp.zeta(169), 171: sp.zeta(171), 173: sp.zeta(173), 175: sp.zeta(175)}
     for s, Z in zetas.items():
         cases = [
             (x * (a + b * x ** 2), 1, 0),
@@ -199,7 +199,7 @@ def test_zeta_high_numeric():
             num = mp.quad(f, [0, 1])
             tol = 1e-8 * max(1, abs(num))
             assert abs(closed - num) < tol, f"ζ({s}) 核数值不符: {closed} vs {num}"
-    print("[OK] ζ(13)…ζ(167) 核闭式与数值积分一致")
+    print("[OK] ζ(13)…ζ(175) 核闭式与数值积分一致")
 
 
 def test_catalan_table():
@@ -260,20 +260,20 @@ def test_end_to_end_loose():
 
 
 def test_zeta_text_leaf():
-    """自由文本 ζ(s) 叶子识别：覆盖高次续挂代表值（87 及 109–167），偶次不进奇 ζ 工厂。"""
+    """自由文本 ζ(s) 叶子识别：覆盖高次续挂代表值（87 及 109–175），偶次不进奇 ζ 工厂。"""
     from orchestrator.expression import parse_side
     for s in (87, 109, 111, 113, 115, 117, 119, 121, 123, 125, 127,
               129, 131, 133, 135, 137, 139, 141, 143,
               145, 147, 149, 151,
               153, 155, 157, 159,
-              161, 163, 165, 167):
+              161, 163, 165, 167, 169, 171, 173, 175):
         for text in (f"ζ({s})", f"zeta{s}"):
             leaf = parse_side(text).as_leaf()
             assert leaf is not None and leaf.type_name == f"zeta{s}", text
     # 偶次 ζ(2) 由 pi_n 覆盖，不应误识别为未注册的 zeta2
     leaf2 = parse_side("ζ(2)").as_leaf()
     assert leaf2 is None or leaf2.type_name != "zeta2"
-    print("[OK] ζ 自由文本叶子识别（高次续挂至 ζ167）")
+    print("[OK] ζ 自由文本叶子识别（高次续挂至 ζ175）")
 
 
 def main() -> int:
