@@ -275,3 +275,17 @@ def render_seventeenth_poly(a: sp.Rational, b: sp.Rational, c: sp.Rational,
         [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r])
     inner, g = extract_gcd(nums)
     return poly_latex(inner), denom, g
+
+
+def render_eighteenth_poly(a: sp.Rational, b: sp.Rational, c: sp.Rational,
+                           d: sp.Rational, e: sp.Rational, f: sp.Rational,
+                           g: sp.Rational, h: sp.Rational, i: sp.Rational,
+                           j: sp.Rational, k: sp.Rational, l: sp.Rational,
+                           m: sp.Rational, n: sp.Rational, o: sp.Rational,
+                           p: sp.Rational, q: sp.Rational, r: sp.Rational,
+                           s: sp.Rational) -> tuple[str, int, int]:
+    """十八次多项式，返回 (内部多项式 LaTeX, 公分母, 系数公因子)。"""
+    nums, denom = common_denom(
+        [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, s])
+    inner, g = extract_gcd(nums)
+    return poly_latex(inner), denom, g
