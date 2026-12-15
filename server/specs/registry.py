@@ -41,7 +41,8 @@ from .special import (catalan, pi_n, zeta3, zeta5, zeta7, zeta9,
                       zeta177, zeta179, zeta181, zeta183,
                       zeta185, zeta187, zeta189, zeta191,
                       zeta193, zeta195, zeta197, zeta199,
-                      zeta201, zeta203, zeta205, zeta207)
+                      zeta201, zeta203, zeta205, zeta207,
+                      zeta209, zeta211, zeta213, zeta215)
 from .psi13 import psi13
 from .euler_gamma import gamma_spec
 from .golden import golden_spec
@@ -198,6 +199,10 @@ REGISTRY = {
     "zeta203": zeta203,
     "zeta205": zeta205,
     "zeta207": zeta207,
+    "zeta209": zeta209,
+    "zeta211": zeta211,
+    "zeta213": zeta213,
+    "zeta215": zeta215,
     "catalan": catalan,
     "pi_n": pi_n,
     "psi13": psi13,
