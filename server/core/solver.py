@@ -260,7 +260,7 @@ def _solve_one(spec: TypeSpec, power: str, comparison: str,
     if comparison not in (">", "<"):
         raise SolverError("bad_argument", f"不等号方向非法: {comparison}")
 
-    syms = sp.symbols("a b c d e f g h i j k l m n o p q r s t u v w")[:spec.n_vars]
+    syms = sp.symbols("a b c d e f g h i j k l m n o p q r s t u v w x y z")[:spec.n_vars]
     tgt_coef, tgt_const = _decompose(target, basis)
 
     # 闭式引导直出：部分核可由闭式矩直接构造最优 (m,n,系数)，免去 O(m·n) 暴力
@@ -377,11 +377,12 @@ def _render(spec: TypeSpec, m: int, n: int, s: int, coeffs: dict,
             comparison: str, q: sp.Rational, r: sp.Rational,
             power: str | None, rational: str | None,
             q2: sp.Rational | None = None) -> dict:
-    syms = sp.symbols("a b c d e f g h i j k l m n o p q r s t u v w")[:spec.n_vars]
+    syms = sp.symbols("a b c d e f g h i j k l m n o p q r s t u v w x y z")[:spec.n_vars]
     param_names = ["a_val", "b_val", "c_val", "d_val", "e_val", "f_val",
                    "g_val", "h_val", "i_val", "j_val", "k_val", "l_val",
                    "m_val", "n_val", "o_val", "p_val", "q_val", "r_val",
-                   "s_val", "t_val", "u_val", "v_val", "w_val"]
+                   "s_val", "t_val", "u_val", "v_val", "w_val",
+                   "x_val", "y_val", "z_val"]
     parameters = {"m": m, "n": n, "s": s}
     for i, v in enumerate(syms):
         parameters[param_names[i]] = str(coeffs[v])

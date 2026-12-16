@@ -23,6 +23,7 @@ from core.latex import (common_denom, frac, one_minus_pow, poly_latex,
                          render_nineteenth_poly, render_twentieth_poly,
                          render_twentyfirst_poly,
                          render_twentysecond_poly,
+                         render_twentythird_poly,
                          var_pow, wrap_poly)
 from core.nonnegative import (check_cubic, check_linear, check_quadratic,
                               check_quartic, check_quintic, check_sixth,
@@ -33,7 +34,8 @@ from core.nonnegative import (check_cubic, check_linear, check_quadratic,
                               check_seventeenth, check_eighteenth,
                               check_nineteenth, check_twentieth,
                               check_twentyfirst,
-                              check_twentysecond)
+                              check_twentysecond,
+                              check_twentythird)
 from core.solver import TypeSpec
 from core.integrals.exp_trig import make_assistant
 from core.integrals.lnq_base import make_lnq_base_assistant
@@ -57,6 +59,7 @@ from core.integrals.lnq_nineteenth import make_lnq_nineteenth_assistant
 from core.integrals.lnq_twentieth import make_lnq_twentieth_assistant
 from core.integrals.lnq_twentyfirst import make_lnq_twentyfirst_assistant
 from core.integrals.lnq_twentysecond import make_lnq_twentysecond_assistant
+from core.integrals.lnq_twentythird import make_lnq_twentythird_assistant
 
 
 def _values(coeffs: dict) -> list:
@@ -1265,3 +1268,67 @@ lnq22_spec = TypeSpec(
     # 非负 + 严格等式双校验通过；符号池 a..w（23 个）恰好占满。取 68（首可行 n=53 +15 余量）。
     max_order=68,
 )
+
+
+# ---------- ln_q_twentythird：(ln q)^23 幂型（文章第 8 型，n=23 原型） ----------
+#
+# 核 ∫₀¹ x^m(1-x)^n(a+bx+…+wx²³)·ln²²(1+(q-1)x)/(1+(q-1)x) dx，
+# 结果为 1、ln q、…、(ln q)²³ 的有理线性组合；
+# 二十三次多项式在 [0,1] 恒非负由 Bernstein 二十三次系数准则判定。仅落地 q>1、n=23 原型。
+
+def _lnq23_integrand(x, m: int, n: int, coeffs: dict, q: sp.Rational,
+                     s: int = 1) -> sp.Expr:
+    a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr, ss, tt, uu, vv, ww, xx = _values(coeffs)
+    inner = 1 + (q - 1) * x
+    return (x ** m * (1 - x) ** n
+            * (a + b * x + c * x ** 2 + d * x ** 3 + e * x ** 4 + f * x ** 5
+               + g * x ** 6 + h * x ** 7 + i * x ** 8 + j * x ** 9
+               + k * x ** 10 + l * x ** 11 + mm * x ** 12 + nn * x ** 13
+               + oo * x ** 14 + pp * x ** 15 + qq * x ** 16 + rr * x ** 17
+               + ss * x ** 18 + tt * x ** 19 + uu * x ** 20 + vv * x ** 21
+               + ww * x ** 22 + xx * x ** 23)
+            * sp.log(inner) ** 22 / inner)
+
+
+def _lnq23_nonnegative(coeffs: dict) -> bool:
+    a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr, ss, tt, uu, vv, ww, xx = _values(coeffs)
+    return check_twentythird(a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr, ss, tt, uu, vv, ww, xx)
+
+
+def _lnq23_render(m: int, n: int, coeffs: dict, q: sp.Rational,
+                  s: int = 1) -> str:
+    a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr, ss, tt, uu, vv, ww, xx = _values(coeffs)
+    poly, denom, gfac = render_twentythird_poly(
+        a, b, c, d, e, f, g, h, i, j, k, l, mm, nn, oo, pp, qq, rr, ss, tt, uu, vv, ww, xx)
+    poly_part = "" if poly == "1" else wrap_poly(poly)
+    inner = f"1+{sp.latex(q - 1)}x" if q - 1 != 1 else "1+x"
+    num = f"{var_pow(m)}{one_minus_pow(n)}{poly_part}\\ln^{{22}}({inner})"
+    den = f"{denom}({inner})" if denom > 1 else inner
+    out = frac(num, den)
+    return f"{gfac}{out}" if gfac > 1 else out
+
+
+lnq23_spec = TypeSpec(
+    name="ln_q_twentythird",
+    n_vars=24,
+    constant=lambda q: sp.log(q) ** 23,
+    basis=lambda q: [sp.log(q), sp.log(q) ** 2, sp.log(q) ** 3,
+                     sp.log(q) ** 4, sp.log(q) ** 5, sp.log(q) ** 6,
+                     sp.log(q) ** 7, sp.log(q) ** 8, sp.log(q) ** 9,
+                     sp.log(q) ** 10, sp.log(q) ** 11, sp.log(q) ** 12,
+                     sp.log(q) ** 13, sp.log(q) ** 14, sp.log(q) ** 15,
+                     sp.log(q) ** 16, sp.log(q) ** 17, sp.log(q) ** 18,
+                     sp.log(q) ** 19, sp.log(q) ** 20, sp.log(q) ** 21,
+                     sp.log(q) ** 22, sp.log(q) ** 23],
+    integrand=_lnq23_integrand,
+    nonnegative=_lnq23_nonnegative,
+    render_integrand=_lnq23_render,
+    power_role="argument",
+    constant_latex=lambda q: f"(\\ln {sp.latex(q)})^23",
+    integral_assistant=make_lnq_twentythird_assistant(),
+    # 2026-12-16 界值探针（%TEMP%\zyd_bounds_lnq23.py，真实注册 spec，同进程七候选）：
+    # <1/4000、>1/6000、>1/5000、<1/4570、>1/4600、<1/4581、>1/4582 首个可行组合均为
+    # m=1,n=56（n=22 为 n=53，+3，m 恒为 1），系数约 317–324 位；max_order=71（n=56+15）。
+    max_order=71,
+)
+
