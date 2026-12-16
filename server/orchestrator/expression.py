@@ -1064,9 +1064,9 @@ def _match_gauss(s: str) -> Leaf | None:
 
 
 def _match_special(s: str) -> Leaf | None:
-    """特殊常数叶子：奇 ζ ζ(3)…ζ(263)（按 SUPPORTED_TYPES 动态校验）、Catalan C、π 的幂 π^N。
+    """特殊常数叶子：奇 ζ ζ(3)…ζ(271)（按 SUPPORTED_TYPES 动态校验）、Catalan C、π 的幂 π^N。
 
-    - ``zeta3``…``zeta263``/``catalan`` 为常数角色（const），系数恒 1；
+    - ``zeta3``…``zeta271``/``catalan`` 为常数角色（const），系数恒 1；
     - ``pi_n`` 的幂次 N 放入自变量位（func.arg），与规格 ``power_role="argument"`` 对齐。
     """
     mz = re.fullmatch(r"(?:ζ|zeta)\(?(\d+)\)?", s)
