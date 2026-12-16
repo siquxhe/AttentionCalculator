@@ -795,6 +795,32 @@ def _match_ln_twentyfirst(s: str) -> Leaf | None:
                 arg=q, latex=latex)
 
 
+def _match_ln_twentysecond(s: str) -> Leaf | None:
+    """匹配 ``(ln q)^22`` 叶子（文章第 8 型 n=22 原型），归约到 ``ln_q_twentysecond``。"""
+    coef_pat = rf"(?:({_RATIONAL_RE})\s*·?\s*)?"
+    m = re.fullmatch(
+        coef_pat + r"\(?\s*ln\s*\(?\s*(" + _RATIONAL_RE + r")\s*\)?\)?\s*\^\{?22\}?",
+        s,
+    )
+    if m is None:
+        m = re.fullmatch(
+            coef_pat + r"ln\^\{?22\}?\s*\(\s*(" + _RATIONAL_RE + r")\s*\)?",
+            s,
+        )
+    if m is None:
+        return None
+    coef, q = m.group(1) or "1", m.group(2)
+    try:
+        parse_rational(coef)
+        parse_rational(q)
+    except Exception:
+        return None
+    body = f"(\\ln {q})^22"
+    latex = body if coef == "1" else f"{coef}·{body}"
+    return Leaf(kind="func", type_name="ln_q_twentysecond", coefficient=coef,
+                arg=q, latex=latex)
+
+
 def _match_ln_pi(s: str) -> Leaf | None:
     """匹配 ``ln π`` / ``ln(pi)`` 复合叶子，归约到 ``ln_pi`` 链式类型。"""
     m = re.fullmatch(r"ln\s*\(?\s*(π|pi)\s*\)?", s)
@@ -1096,6 +1122,7 @@ def _match_leaf(s: str) -> Leaf | None:
             or _match_ln_nineteenth(stripped)
             or _match_ln_twentieth(stripped)
             or _match_ln_twentyfirst(stripped)
+            or _match_ln_twentysecond(stripped)
             or _match_trig_pi(stripped) or _match_ln_pi(stripped)
             or _match_zp2(stripped)
             or _match_ein(stripped)
