@@ -1,7 +1,7 @@
 """批次 C 特殊常数：奇 ζ、Catalan 常数与 π 的幂模板（助手 B 闭式归约）。
 
-- ``zeta3``…``zeta431``：∫₀¹ x^m(1−x²)^n(a+bx²) ln^{s−1}x/(1+x²) dx
-  （s=3/5/…/431 奇数），结果 ζ(s)、有理数的有理线性组合；m 取奇数。
+- ``zeta3``…``zeta439``：∫₀¹ x^m(1−x²)^n(a+bx²) ln^{s−1}x/(1+x²) dx
+  （s=3/5/…/439 奇数），结果 ζ(s)、有理数的有理线性组合；m 取奇数。
 - ``catalan``：∫₀¹ x^{2m}(1−x²)^n(a+bx²) ln(1/x)/(1+x²) dx，结果 Catalan 常数
   C、有理数的有理线性组合；
 - ``pi_n``：∫₀¹ x^m(1−x²)^n(a+bx²) ln^{N−1}(1/x)/(1+x²) dx，结果 π^N、有理数的
@@ -297,6 +297,10 @@ zeta425 = _zeta_odd(425, "zeta425", "\\zeta(425)")
 zeta427 = _zeta_odd(427, "zeta427", "\\zeta(427)")
 zeta429 = _zeta_odd(429, "zeta429", "\\zeta(429)")
 zeta431 = _zeta_odd(431, "zeta431", "\\zeta(431)")
+zeta433 = _zeta_odd(433, "zeta433", "\\zeta(433)")
+zeta435 = _zeta_odd(435, "zeta435", "\\zeta(435)")
+zeta437 = _zeta_odd(437, "zeta437", "\\zeta(437)")
+zeta439 = _zeta_odd(439, "zeta439", "\\zeta(439)")
 
 
 # ---------- Catalan 常数 ----------
