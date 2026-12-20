@@ -1,7 +1,7 @@
 """批次 C 特殊常数：奇 ζ、Catalan 常数与 π 的幂模板（助手 B 闭式归约）。
 
-- ``zeta3``…``zeta303``：∫₀¹ x^m(1−x²)^n(a+bx²) ln^{s−1}x/(1+x²) dx
-  （s=3/5/…/303 奇数），结果 ζ(s)、有理数的有理线性组合；m 取奇数。
+- ``zeta3``…``zeta311``：∫₀¹ x^m(1−x²)^n(a+bx²) ln^{s−1}x/(1+x²) dx
+  （s=3/5/…/311 奇数），结果 ζ(s)、有理数的有理线性组合；m 取奇数。
 - ``catalan``：∫₀¹ x^{2m}(1−x²)^n(a+bx²) ln(1/x)/(1+x²) dx，结果 Catalan 常数
   C、有理数的有理线性组合；
 - ``pi_n``：∫₀¹ x^m(1−x²)^n(a+bx²) ln^{N−1}(1/x)/(1+x²) dx，结果 π^N、有理数的
@@ -233,6 +233,10 @@ zeta297 = _zeta_odd(297, "zeta297", "\\zeta(297)")
 zeta299 = _zeta_odd(299, "zeta299", "\\zeta(299)")
 zeta301 = _zeta_odd(301, "zeta301", "\\zeta(301)")
 zeta303 = _zeta_odd(303, "zeta303", "\\zeta(303)")
+zeta305 = _zeta_odd(305, "zeta305", "\\zeta(305)")
+zeta307 = _zeta_odd(307, "zeta307", "\\zeta(307)")
+zeta309 = _zeta_odd(309, "zeta309", "\\zeta(309)")
+zeta311 = _zeta_odd(311, "zeta311", "\\zeta(311)")
 
 
 # ---------- Catalan 常数 ----------
