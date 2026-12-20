@@ -2,7 +2,7 @@
 
 本文件描述仓库内**本地确定性求解核心** `server/` 的对外契约：输入一条「常数/函数 vs 有理数」的不等式，返回恒非负定积分证明的 LaTeX。核心**没有 HTTP 服务**，通过 Python 函数工具、编排层 CLI 或求解器 CLI 调用。
 
-> `scripts/remote_client.py` 是旧 29 类词表的**本地兼容客户端**：保留旧 CLI 形状与 `$$…$$` 输出，但进程内调用本仓 `server/` 246 类核心，不含 HTTP 代码、不访问 `zhuyidao.net`。旧 29 类到本地 246 类的逐键映射与覆盖审计见[附录 A](#附录-a旧-29-类词表到本地-246-类的兼容映射与覆盖审计)。
+> `scripts/remote_client.py` 是旧 29 类词表的**本地兼容客户端**：保留旧 CLI 形状与 `$$…$$` 输出，但进程内调用本仓 `server/` 250 类核心，不含 HTTP 代码、不访问 `zhuyidao.net`。旧 29 类到本地 250 类的逐键映射与覆盖审计见[附录 A](#附录-a旧-29-类词表到本地-250-类的兼容映射与覆盖审计)。
 
 ---
 
@@ -27,9 +27,9 @@
 
 ## 2. 支持的类型
 
-### 2.1 246 个基本型（结构化 `type` 枚举）
+### 2.1 250 个基本型（结构化 `type` 枚举）
 
-权威来源：`server/orchestrator/schema.py::SUPPORTED_TYPES` 与 `server/specs/registry.py::REGISTRY`。二者机器核对均为 **246 项、集合相等、无重复**。结构化请求的 `type` 必须取自下表（顺序即 `SUPPORTED_TYPES` 顺序）：
+权威来源：`server/orchestrator/schema.py::SUPPORTED_TYPES` 与 `server/specs/registry.py::REGISTRY`。二者机器核对均为 **250 项、集合相等、无重复**。结构化请求的 `type` 必须取自下表（顺序即 `SUPPORTED_TYPES` 顺序）：
 
 ```text
 pi, e, e_q, e_pi, e_sin_q, e_cos_q,
@@ -71,6 +71,7 @@ zeta337, zeta339, zeta341, zeta343,
 zeta345, zeta347, zeta349, zeta351,
 zeta353, zeta355, zeta357, zeta359,
 zeta361, zeta363, zeta365, zeta367,
+zeta369, zeta371, zeta373, zeta375,
 catalan, pi_n, psi13, pow_q, gamma, golden, lemniscate, pi_over_varpi,
 ein_q, ein_q_upper, li2_q, li2_q_upper, si_q, si_q_upper, cin_q, cin_q_upper, erfpi_q
 ```
@@ -100,7 +101,7 @@ ein_q, ein_q_upper, li2_q, li2_q_upper, si_q, si_q_upper, cin_q, cin_q_upper, er
 |  | `arsinh_q` | arsinh q（q>0，平方根核）；`power`=q |
 |  | `arcosh_q` | arcosh q（q>1，系数域 Q(√(q²−1))）；`power`=q |
 |  | `arcsin_q` | arcsin q（0<q<1，平方根核）；`power`=q |
-| 奇次 ζ 族 | `zeta3` … `zeta367` | 黎曼 ζ(s)，s=3,5,…,367（共 183 个）；`ln^{s−1}x/(1+x²)` 核；常数型，`power` 通常为 "1" |
+| 奇次 ζ 族 | `zeta3` … `zeta375` | 黎曼 ζ(s)，s=3,5,…,375（共 187 个）；`ln^{s−1}x/(1+x²)` 核；常数型，`power` 通常为 "1" |
 | 特殊常数与有理幂 | `catalan` | 卡塔兰常数 C（`ln(1/x)/(1+x²)` 核）；常数型 |
 |  | `gamma` | 欧拉常数 γ（奇性核 + 多阶包络矩链式界）；常数型 |
 |  | `golden` | 黄金分割率 φ=(1+√5)/2（`√(4+x)` 核）；常数型 |
@@ -162,9 +163,9 @@ weight       # 合并到单条积分时的有理权重（缺省 "1"）
 analytic     # true 表示包络矩解析中间步，不交积分求解
 ```
 
-### 2.5 旧 29 类词表 → 本地 246 类兼容映射
+### 2.5 旧 29 类词表 → 本地 250 类兼容映射
 
-`scripts/remote_client.py` 接受上游旧客户端的全部 29 个 `type` 并在进程内路由到本地核心；结构化 `type`（`REQUEST_SCHEMA`）仍只认 246 个规范键。覆盖审计（2026-12-12，机器核对 `SUPPORTED_TYPES`=109 与旧 29 类清单）结论：旧 29 类的标准请求（裸常数 `power=1`）在本地核心上**全部可解**，其中 25 个为同名精确键，4 个为别名；带非 1 系数的 `varpi` 比较（如 `2ϖ<6` ⇔ `ϖ<3`）也已在 parser 统一归一化（`c·ϖ ? r` ⇔ `ϖ ? r/c`，`power` 归 1、右端除以 c），不再返回 `unsupported_type`。（2026-12-13 新增 `ein_q`/`ein_q_upper` 双规格后规范键为 111，同日再增 `li2_q`/`li2_q_upper` 后为 113，再增 `si_q`/`si_q_upper` 后为 115，再增 `cin_q`/`cin_q_upper` 后为 117，再增 `erfpi_q` 后为 118，再增 `zeta127` 后为 119，再增 `zeta129`/`zeta131`/`zeta133`/`zeta135` 后为 123，再增 `zeta137`/`zeta139`/`zeta141`/`zeta143` 后为 127，再增 `ln_q_seventeenth` 后为 128，再增 `zeta145`/`zeta147`/`zeta149`/`zeta151` 后为 132，再增 `zeta153`/`zeta155`/`zeta157`/`zeta159` 后为 136，再增 `zeta161`/`zeta163`/`zeta165`/`zeta167` 后为 140，再增 `ln_q_eighteenth` 后为 141，再增 `zeta169`/`zeta171`/`zeta173`/`zeta175` 后为 145，再增 `zeta177`/`zeta179`/`zeta181`/`zeta183` 后为 149，再增 `ln_q_nineteenth` 后为 150，再增 `zeta185`/`zeta187`/`zeta189`/`zeta191` 后为 154，再增 `zeta193`/`zeta195`/`zeta197`/`zeta199` 后为 158，再增 `zeta201`/`zeta203`/`zeta205`/`zeta207` 后为 162，再增 `zeta209`/`zeta211`/`zeta213`/`zeta215` 后为 166，再增 `ln_q_twentieth` 后为 167，再增 `zeta217`/`zeta219`/`zeta221`/`zeta223` 后为 171，再增 `ln_q_twentyfirst` 后为 172，再增 `zeta225`/`zeta227`/`zeta229`/`zeta231` 后为 176，再增 `zeta233`/`zeta235`/`zeta237`/`zeta239` 后为 180，再增 `zeta241`/`zeta243`/`zeta245`/`zeta247` 后为 184，再增 `zeta249`/`zeta251`/`zeta253`/`zeta255` 后为 188，再增 `ln_q_twentysecond` 后为 189，再增 `zeta257`/`zeta259`/`zeta261`/`zeta263` 后为 193，再增 `zeta265`/`zeta267`/`zeta269`/`zeta271` 后为 197，再增 `zeta273`/`zeta275`/`zeta277`/`zeta279` 后为 201，再增 `ln_q_twentythird` 后为 202，再增 `zeta281`/`zeta283`/`zeta285`/`zeta287` 后为 206，再增 `zeta289`/`zeta291`/`zeta293`/`zeta295` 后为 210，再增 `zeta297`/`zeta299`/`zeta301`/`zeta303` 后为 214，再增 `zeta305`/`zeta307`/`zeta309`/`zeta311` 后为 218，再增 `zeta313`/`zeta315`/`zeta317`/`zeta319` 后为 222，再增 `zeta321`/`zeta323`/`zeta325`/`zeta327` 后为 226，再增 `zeta329`/`zeta331`/`zeta333`/`zeta335` 后为 230，再增 `zeta337`/`zeta339`/`zeta341`/`zeta343` 后为 234，再增 `zeta345`/`zeta347`/`zeta349`/`zeta351` 后为 238，再增 `zeta353`/`zeta355`/`zeta357`/`zeta359` 后为 242，再增 `zeta361`/`zeta363`/`zeta365`/`zeta367` 后为 246；上句 `SUPPORTED_TYPES`=109 为 2026-12-12 审计当时的机器核对值。）
+`scripts/remote_client.py` 接受上游旧客户端的全部 29 个 `type` 并在进程内路由到本地核心；结构化 `type`（`REQUEST_SCHEMA`）仍只认 250 个规范键。覆盖审计（2026-12-12，机器核对 `SUPPORTED_TYPES`=109 与旧 29 类清单）结论：旧 29 类的标准请求（裸常数 `power=1`）在本地核心上**全部可解**，其中 25 个为同名精确键，4 个为别名；带非 1 系数的 `varpi` 比较（如 `2ϖ<6` ⇔ `ϖ<3`）也已在 parser 统一归一化（`c·ϖ ? r` ⇔ `ϖ ? r/c`，`power` 归 1、右端除以 c），不再返回 `unsupported_type`。（2026-12-13 新增 `ein_q`/`ein_q_upper` 双规格后规范键为 111，同日再增 `li2_q`/`li2_q_upper` 后为 113，再增 `si_q`/`si_q_upper` 后为 115，再增 `cin_q`/`cin_q_upper` 后为 117，再增 `erfpi_q` 后为 118，再增 `zeta127` 后为 119，再增 `zeta129`/`zeta131`/`zeta133`/`zeta135` 后为 123，再增 `zeta137`/`zeta139`/`zeta141`/`zeta143` 后为 127，再增 `ln_q_seventeenth` 后为 128，再增 `zeta145`/`zeta147`/`zeta149`/`zeta151` 后为 132，再增 `zeta153`/`zeta155`/`zeta157`/`zeta159` 后为 136，再增 `zeta161`/`zeta163`/`zeta165`/`zeta167` 后为 140，再增 `ln_q_eighteenth` 后为 141，再增 `zeta169`/`zeta171`/`zeta173`/`zeta175` 后为 145，再增 `zeta177`/`zeta179`/`zeta181`/`zeta183` 后为 149，再增 `ln_q_nineteenth` 后为 150，再增 `zeta185`/`zeta187`/`zeta189`/`zeta191` 后为 154，再增 `zeta193`/`zeta195`/`zeta197`/`zeta199` 后为 158，再增 `zeta201`/`zeta203`/`zeta205`/`zeta207` 后为 162，再增 `zeta209`/`zeta211`/`zeta213`/`zeta215` 后为 166，再增 `ln_q_twentieth` 后为 167，再增 `zeta217`/`zeta219`/`zeta221`/`zeta223` 后为 171，再增 `ln_q_twentyfirst` 后为 172，再增 `zeta225`/`zeta227`/`zeta229`/`zeta231` 后为 176，再增 `zeta233`/`zeta235`/`zeta237`/`zeta239` 后为 180，再增 `zeta241`/`zeta243`/`zeta245`/`zeta247` 后为 184，再增 `zeta249`/`zeta251`/`zeta253`/`zeta255` 后为 188，再增 `ln_q_twentysecond` 后为 189，再增 `zeta257`/`zeta259`/`zeta261`/`zeta263` 后为 193，再增 `zeta265`/`zeta267`/`zeta269`/`zeta271` 后为 197，再增 `zeta273`/`zeta275`/`zeta277`/`zeta279` 后为 201，再增 `ln_q_twentythird` 后为 202，再增 `zeta281`/`zeta283`/`zeta285`/`zeta287` 后为 206，再增 `zeta289`/`zeta291`/`zeta293`/`zeta295` 后为 210，再增 `zeta297`/`zeta299`/`zeta301`/`zeta303` 后为 214，再增 `zeta305`/`zeta307`/`zeta309`/`zeta311` 后为 218，再增 `zeta313`/`zeta315`/`zeta317`/`zeta319` 后为 222，再增 `zeta321`/`zeta323`/`zeta325`/`zeta327` 后为 226，再增 `zeta329`/`zeta331`/`zeta333`/`zeta335` 后为 230，再增 `zeta337`/`zeta339`/`zeta341`/`zeta343` 后为 234，再增 `zeta345`/`zeta347`/`zeta349`/`zeta351` 后为 238，再增 `zeta353`/`zeta355`/`zeta357`/`zeta359` 后为 242，再增 `zeta361`/`zeta363`/`zeta365`/`zeta367` 后为 246，再增 `zeta369`/`zeta371`/`zeta373`/`zeta375` 后为 250；上句 `SUPPORTED_TYPES`=109 为 2026-12-12 审计当时的机器核对值。）
 
 **25 个同名直连键**（旧键即本地规范键，参数语义不变）：
 
@@ -197,7 +198,7 @@ artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `type` | string（enum = 246 个基本型） | 是 | 见 2.1；链式叶子与复合式不走此字段 |
+| `type` | string（enum = 250 个基本型） | 是 | 见 2.1；链式叶子与复合式不走此字段 |
 | `power` | string | 是 | 系数或第一自变量 `q1`，整数或分数（如 `"1"`、`"8"`、`"3/2"`）；无系数填 `"1"` |
 | `power2` | string | 否 | 第二自变量 `q2`，仅双参数类型 `e_sin_q`/`e_cos_q`/`pow_q` 使用 |
 | `comparison` | string（`">"` / `"<"`） | 是 | 不等号方向 |
@@ -216,7 +217,7 @@ artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi
 | 工具 | 参数 | 返回 |
 | --- | --- | --- |
 | `solve_basic_inequality` | `type, power, comparison, rational, power2=None, target=None, max_order=6` | 单条求解结果 dict（见 5.1）；`target` 为链式子目标内部多基准目标，通常由 `execute_plan` 传入；`max_order` 为幂次暴力搜索上限（`pi_over_varpi` 的闭式引导证书不受此限，可直出 m≤500 的高 m 紧上界，候选仍过非负+等式校验） |
-| `list_supported_types` | 无 | `{"supported": [{"type": str, "description": str}, …]}`（246 项，含中文说明） |
+| `list_supported_types` | 无 | `{"supported": [{"type": str, "description": str}, …]}`（250 项，含中文说明） |
 | `decompose_inequality` | `expression: str` | `Plan.to_dict()`（见 2.4） |
 | `execute_plan` | `goals: list[dict], plan: dict \| None = None, max_order=6` | 见 5.4；pair/ratio 候选界重试时返回 `pair_retry` |
 
@@ -243,7 +244,7 @@ python server/cli.py --type e --power 9 --comparison "<" --rational 25 --max-ord
 
 | 参数 | 必填 | 默认 | 说明 |
 | --- | --- | --- | --- |
-| `--type` | 是 | — | 246 个基本型之一 |
+| `--type` | 是 | — | 250 个基本型之一 |
 | `--power` | 是 | — | 系数或自变量 `q` |
 | `--comparison` | 是 | — | `>` 或 `<` |
 | `--rational` | 是 | — | 右端有理数 |
@@ -266,7 +267,7 @@ python scripts/remote_client.py --type gauss --power 1 --comparison ">" --ration
 
 | 参数 | 必填 | 默认 | 说明 |
 | --- | --- | --- | --- |
-| `--type` | 是 | — | 246 个规范键之一，或旧 29 类键（见 2.5 映射） |
+| `--type` | 是 | — | 250 个规范键之一，或旧 29 类键（见 2.5 映射） |
 | `--power` | 是 | — | 系数 / 自变量 `q` / 角度制度数 `d` |
 | `--comparison` | 是 | — | `>` 或 `<` |
 | `--rational` | 是 | — | 右端有理数 |
@@ -331,7 +332,7 @@ python scripts/remote_client.py --type gauss --power 1 --comparison ">" --ration
 
 | `error` | 触发位置 / 含义 |
 | --- | --- |
-| `unsupported_type` | `type` 不在 246 注册表（含把链式叶子当结构化 `type` 传入） |
+| `unsupported_type` | `type` 不在 250 注册表（含把链式叶子当结构化 `type` 传入） |
 | `bad_argument` | 缺必填字段、`power`/`rational` 不可解析、`comparison` 非法 |
 | `no_nonnegative_polynomial` | 幂次上限内未找到恒非负多项式；原方向会先自动翻转重试，翻转仍失败才抛出 |
 | `solver_timeout` | 符号积分 / 幂次搜索超时，或符号积分失败 |
@@ -368,9 +369,9 @@ python scripts/remote_client.py --type gauss --power 1 --comparison ">" --ration
 
 ---
 
-## 附录 A：旧 29 类词表到本地 246 类的兼容映射与覆盖审计
+## 附录 A：旧 29 类词表到本地 250 类的兼容映射与覆盖审计
 
-上游旧版客户端（`scripts/remote_client.py` 的前身）是调用 `http://zhuyidao.net`（现 308 跳转 `https://`）的 HTTP 瘦客户端，线上首页标题为「共 29 种类型」。2026-12-12 起，本仓把该脚本**整体改写为进程内调用本地 `server/` 246 类核心的兼容客户端**：全部 `urllib`/HTTP/`--base-url`/客户端翻转逻辑已删除。外部旧服务端不在本仓、也无法由本仓删除，但其旧词表在本地核心上已全部覆盖，故按「本地已覆盖即删除旧 HTTP 路径与远程专属文档、未覆盖的请求级缺口在核心补齐」的原则处理。
+上游旧版客户端（`scripts/remote_client.py` 的前身）是调用 `http://zhuyidao.net`（现 308 跳转 `https://`）的 HTTP 瘦客户端，线上首页标题为「共 29 种类型」。2026-12-12 起，本仓把该脚本**整体改写为进程内调用本地 `server/` 250 类核心的兼容客户端**：全部 `urllib`/HTTP/`--base-url`/客户端翻转逻辑已删除。外部旧服务端不在本仓、也无法由本仓删除，但其旧词表在本地核心上已全部覆盖，故按「本地已覆盖即删除旧 HTTP 路径与远程专属文档、未覆盖的请求级缺口在核心补齐」的原则处理。
 
 旧远程 29 类权威清单（线上激活的 `data-value`，含 `varpi`/`gauss`/角度制）：
 
@@ -390,9 +391,9 @@ gamma, golden, catalan, zeta3, e_pi, varpi, gauss
 - **25 个同名精确键**：`pi, e, pi_n, e_q, ln_q, ln_q_square, sin_q, cos_q, tan_q, cot_q, sin_pi_q, cos_pi_q, arctan_q, arccot_q, sinh_q, cosh_q, tanh_q, coth_q, artanh_q, arcoth_q, gamma, golden, catalan, zeta3, e_pi`，在本地注册表中直接存在，`remote_client.py` 透传。
 - **4 个别名**：`sin_q_degree` / `cos_q_degree`（度数→`sin_pi_q` / `cos_pi_q`，`q=d/180`）、`varpi`（`>`→`lemniscate`，`<`→`pi_over_varpi` 并转方向；支持任意正有理系数 `c·ϖ?r ⇔ ϖ?r/c`）、`gauss`（`decompose` ratio + `execute_plan` 双目标），路由见 2.5。显式 `π/ϖ>π/r` 比值文本由 `decompose._pi_over_varpi_plan` 约去 π 后归到同一对核。
 - **请求级缺口已补齐**：`sin_q_degree 30 < 1`（有理主常数欠定系统）与 `gauss 1 > 4/5`（紧中间界）两个旧服务可成功、本地原先失败的请求，分别由 `core/solver.py` 与 `orchestrator/tools.py` 的修复覆盖，并由 `server/tests/test_sin_pi.py::test_standard_angle_rational_constant`、`server/tests/test_lemniscate.py::test_gauss_ratio_tight_lower_execute` 锁定。
-- 线上旧后端实测拒绝的 `arsinh_q`、`arcosh_q`、`zeta5`、`lemniscate`、`pi_over_varpi` 等键，本地 246 类核心均支持；这些不是旧 29 类词表成员，直接用规范键。
+- 线上旧后端实测拒绝的 `arsinh_q`、`arcosh_q`、`zeta5`、`lemniscate`、`pi_over_varpi` 等键，本地 250 类核心均支持；这些不是旧 29 类词表成员，直接用规范键。
 
-合规说明：本仓**不调用** `zhuyidao.net` 等外部旧服务，也不逆向、抓取或复制其服务端私有系数表 / 搜索表 / 求解代码；所有模板与系数来自公开教程，符号积分在本地现场计算。外部服务是否继续运行与本仓无关；若将来要把本地 246 类通过 HTTP 暴露，需在 `server/` 之外另写适配层并部署（当前仓库无任何 Flask/FastAPI/`http.server` 服务）。
+合规说明：本仓**不调用** `zhuyidao.net` 等外部旧服务，也不逆向、抓取或复制其服务端私有系数表 / 搜索表 / 求解代码；所有模板与系数来自公开教程，符号积分在本地现场计算。外部服务是否继续运行与本仓无关；若将来要把本地 250 类通过 HTTP 暴露，需在 `server/` 之外另写适配层并部署（当前仓库无任何 Flask/FastAPI/`http.server` 服务）。
 
 ---
 

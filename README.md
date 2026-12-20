@@ -1,13 +1,13 @@
-# 注意力计算器 · 积分不等式自动证明（本地 246 类核心 + 旧词表兼容客户端）
+# 注意力计算器 · 积分不等式自动证明（本地 250 类核心 + 旧词表兼容客户端）
 
 「注意力计算器」依据公开原理文章，把一条「常数/函数 vs 有理数」的不等式，自动构造成**恒非负积分**并输出可渲染的 LaTeX 证明。
 
 本仓库 fork 自 [`lianghuatiaojiushi/AttentionCalculator`](https://github.com/lianghuatiaojiushi/AttentionCalculator)，主体是一套**独立的本地求解核心 `server/`**：
 
-- **本地核心（当前主线，246 个基本型）**：模板 → SymPy 符号积分 → 系数匹配 → 非负校验 → 输出 LaTeX，全程本地计算、不依赖网络；另含 9 个链式叶子、复合不等式分解与 LLM 编排工具。完整契约见 [`SKILL.md`](./SKILL.md) 与 [`references/API.md`](./references/API.md)。
-- **旧 29 类词表兼容客户端**：[`scripts/remote_client.py`](./scripts/remote_client.py) 保留上游旧客户端的命令行参数与 `$$…$$` 输出，但**已改为进程内调用本地 `server/` 核心**，不再访问 `zhuyidao.net`、不含任何 HTTP 代码。旧 29 类词表全部路由到本地 246 类（25 个同名直连，`varpi` / `gauss` / `sin_q_degree` / `cos_q_degree` 四个别名在客户端内归一化），映射与覆盖审计见 [`references/API.md`](./references/API.md) 附录 A。
+- **本地核心（当前主线，250 个基本型）**：模板 → SymPy 符号积分 → 系数匹配 → 非负校验 → 输出 LaTeX，全程本地计算、不依赖网络；另含 9 个链式叶子、复合不等式分解与 LLM 编排工具。完整契约见 [`SKILL.md`](./SKILL.md) 与 [`references/API.md`](./references/API.md)。
+- **旧 29 类词表兼容客户端**：[`scripts/remote_client.py`](./scripts/remote_client.py) 保留上游旧客户端的命令行参数与 `$$…$$` 输出，但**已改为进程内调用本地 `server/` 核心**，不再访问 `zhuyidao.net`、不含任何 HTTP 代码。旧 29 类词表全部路由到本地 250 类（25 个同名直连，`varpi` / `gauss` / `sin_q_degree` / `cos_q_degree` 四个别名在客户端内归一化），映射与覆盖审计见 [`references/API.md`](./references/API.md) 附录 A。
 
-> 本地 `server/` 没有 HTTP 服务；`scripts/remote_client.py` 是本地兼容 CLI，不是远程客户端。若要把本地 246 类通过 HTTP 对外提供，需要在 `server/` 之外另写适配层并部署。
+> 本地 `server/` 没有 HTTP 服务；`scripts/remote_client.py` 是本地兼容 CLI，不是远程客户端。若要把本地 250 类通过 HTTP 对外提供，需要在 `server/` 之外另写适配层并部署。
 
 ## 快速开始（本地核心）
 
@@ -35,8 +35,8 @@ python server/orchestrator/agent.py --json '{"type":"e","power":"9","comparison"
 
 `server/orchestrator/tools.py` 提供四个可直接挂到 LLM `tools` 字段的工具：`solve_basic_inequality`、`list_supported_types`、`decompose_inequality`、`execute_plan`。
 
-- [`SKILL.md`](./SKILL.md)：Skill 入口，含完整 246 类枚举、Workflow 与报错模板；
-- [`references/API.md`](./references/API.md)：接口手册（枚举含义、请求 schema、响应结构、错误码、自动反向、旧 29 类到本地 246 类的兼容映射与覆盖审计）。
+- [`SKILL.md`](./SKILL.md)：Skill 入口，含完整 250 类枚举、Workflow 与报错模板；
+- [`references/API.md`](./references/API.md)：接口手册（枚举含义、请求 schema、响应结构、错误码、自动反向、旧 29 类到本地 250 类的兼容映射与覆盖审计）。
 
 ## 旧 29 类词表兼容客户端（本地调用）
 
@@ -47,13 +47,13 @@ python scripts/remote_client.py --type sin_q_degree --power 30 --comparison "<" 
 python scripts/remote_client.py --type gauss --power 1 --comparison ">" --rational 4/5
 ```
 
-该脚本保留上游旧客户端的 `--type/--power/--comparison/--rational` 参数与 `$$…$$` 输出，但**不再发起任何网络请求**：246 个规范键直接透传本地核心；旧 29 类中 25 个同名键直连，`varpi`（ϖ 别名与上界翻转）、`sin_q_degree` / `cos_q_degree`（度数转 `q=d/180`）、`gauss`（ϖ/π 复合比值，走分解与候选界重试）四个别名在脚本内归一化到本地路径。方向翻转由核心统一完成，脚本不再二次翻转。旧 29 类清单、逐键映射与覆盖审计见 [`references/API.md`](./references/API.md) 附录 A。
+该脚本保留上游旧客户端的 `--type/--power/--comparison/--rational` 参数与 `$$…$$` 输出，但**不再发起任何网络请求**：250 个规范键直接透传本地核心；旧 29 类中 25 个同名键直连，`varpi`（ϖ 别名与上界翻转）、`sin_q_degree` / `cos_q_degree`（度数转 `q=d/180`）、`gauss`（ϖ/π 复合比值，走分解与候选界重试）四个别名在脚本内归一化到本地路径。方向翻转由核心统一完成，脚本不再二次翻转。旧 29 类清单、逐键映射与覆盖审计见 [`references/API.md`](./references/API.md) 附录 A。
 
 ## 目录结构
 
 ```text
 Attention-Calculator/
-├── SKILL.md                  # Skill 入口（本地 246 类契约）
+├── SKILL.md                  # Skill 入口（本地 250 类契约）
 ├── references/API.md          # 接口手册 / 枚举 / 错误码 / 附录
 ├── server/                   # 本地求解核心
 │   ├── cli.py                # 单条基本型 CLI
